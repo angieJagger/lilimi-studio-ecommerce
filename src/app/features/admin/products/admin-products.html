@@ -76,6 +76,16 @@
               </fieldset>
 
               @if (hasVariants() !== null) {
+                <div class="product-draft-options">
+                  <label>
+                    <input type="checkbox" name="madeToOrder" />
+                    <span>{{ 'productDetail.madeToOrder' | transloco }}</span>
+                  </label>
+                  <label>
+                    <input type="checkbox" name="personalizationAvailable" />
+                    <span>{{ 'productDetail.personalization' | transloco }}</span>
+                  </label>
+                </div>
                 <label class="product-draft-field">
                   {{ 'adminProducts.create.category' | transloco }}
                   <input name="physicalCategory" type="text" maxlength="80" />

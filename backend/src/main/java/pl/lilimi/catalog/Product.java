@@ -45,6 +45,38 @@ public class Product {
   @Column(name = "physical_configuration", columnDefinition = "text")
   private PhysicalDraftConfiguration physicalConfiguration;
 
+  @Convert(converter = ProductDetailsConverter.class)
+  @Column(name = "details", columnDefinition = "text")
+  private ProductDetails details;
+
+  @Column(name = "vat_rate", nullable = false)
+  private int vatRate = 23;
+
+  public int getVatRate() { return vatRate; }
+
+  public void changeVatRate(Integer rate) {
+    if (rate == null) return;
+    if (rate < 0 || rate > 100) throw new IllegalArgumentException("Invalid VAT rate");
+    vatRate = rate;
+  }
+
+  public ProductDetails getDetails() { return details; }
+
+  public void changeDetails(ProductDetails value) {
+    if (value == null) return;
+    var allowed = productType == ProductType.DIGITAL
+        ? java.util.Set.of("fileFormats", "fileSizes", "designDimensions", "compatibility", "license")
+        : java.util.Set.of("composition", "care", "manufacturer", "responsiblePerson", "productIdentifier", "safety", "measurements");
+    var seen = new java.util.HashSet<String>();
+    for (var entry : value.entries()) {
+      if (!allowed.contains(entry.key()) || !seen.add(entry.key())) {
+        throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid or repeated product detail");
+      }
+    }
+    details = value;
+  }
+
   @Column(name = "stock_quantity")
   private Integer stockQuantity;
 
@@ -167,6 +199,11 @@ public class Product {
 
   public boolean isMadeToOrder() {
     return madeToOrder;
+  }
+
+  public void changeFulfilmentOptions(Boolean madeToOrder, Boolean personalizationAvailable) {
+    if (madeToOrder != null) this.madeToOrder = madeToOrder;
+    if (personalizationAvailable != null) this.personalizationAvailable = personalizationAvailable;
   }
 
   public boolean isPersonalizationAvailable() {

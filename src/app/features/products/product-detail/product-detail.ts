@@ -22,6 +22,7 @@ import {
 import { ProductApiService } from '../product-api.service';
 import { mapApiProductToProduct } from '../product-api.mapper';
 import type { Product } from '../product.model';
+import { productDetailFields } from '../product-details.model';
 
 type ProductDetailState =
   | { status: 'loading' }
@@ -36,6 +37,18 @@ type ProductDetailState =
   templateUrl: './product-detail.html',
 })
 export class ProductDetail {
+  protected readonly hasCustomFileFormats = computed(() =>
+    this.additionalDetails().some((detail) => detail.key === 'fileFormats'),
+  );
+  protected readonly additionalDetails = computed(() => {
+    const product = this.product();
+    if (!product) return [];
+    const language = this.language();
+    return productDetailFields(product.category === 'embroidery-patterns').flatMap((field) => {
+      const value = product.details?.entries.find((entry) => entry.key === field.key)?.[language]?.trim();
+      return value ? [{ key: field.key, label: field[language], value }] : [];
+    });
+  });
   private readonly route = inject(ActivatedRoute);
   private readonly transloco = inject(TranslocoService);
   private readonly cart = inject(CartService);

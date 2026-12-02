@@ -16,7 +16,9 @@ public record AdminGarmentVariantResponse(
   int priceInGrosz,
   String currency,
   int stockQuantity,
-  boolean active
+  boolean active,
+  String compositionPl,
+  String compositionEn
 ) {
 
   public static AdminGarmentVariantResponse from(
@@ -34,7 +36,9 @@ public record AdminGarmentVariantResponse(
       variant.getPriceInGrosz(),
       "PLN",
       variant.getStockQuantity(),
-      variant.isActive()
+      variant.isActive(),
+      variant.getStock().getCompositionPl(),
+      variant.getStock().getCompositionEn()
     );
   }
 }

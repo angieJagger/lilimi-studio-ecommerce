@@ -16,7 +16,8 @@ public record ProductResponse(
   boolean madeToOrder,
   boolean personalizationAvailable,
   List<ProductImageResponse> images,
-  List<PhysicalDraftConfiguration.VariantAttribute> variantAttributes
+  List<PhysicalDraftConfiguration.VariantAttribute> variantAttributes,
+  ProductDetails details
 ) {
   public ProductResponse {
     name = Map.copyOf(name);

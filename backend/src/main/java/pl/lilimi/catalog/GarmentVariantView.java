@@ -15,4 +15,6 @@ public interface GarmentVariantView {
   String getPlacement();
   Integer getPriceInGrosz();
   boolean getAvailable();
+  String getCompositionPl();
+  String getCompositionEn();
 }

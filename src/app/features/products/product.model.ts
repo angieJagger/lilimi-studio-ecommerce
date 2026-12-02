@@ -13,6 +13,7 @@ export interface ProductImage {
 }
 
 interface ProductBase {
+  readonly details?: import('./product-details.model').ProductDetails | null;
   readonly images?: readonly ProductImage[];
   readonly id: string;
   readonly slug: string;

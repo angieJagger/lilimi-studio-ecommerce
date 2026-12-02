@@ -71,6 +71,13 @@ public class AdminGarmentVariantUpdateService {
       variant.changeStockQuantity(request.stockQuantity());
     }
 
+    if (request.compositionPl() != null) {
+      variant.getStock().changeComposition(
+        request.compositionPl(),
+        request.compositionEn()
+      );
+    }
+
     variants.flush();
 
     return AdminGarmentVariantResponse.from(variant);

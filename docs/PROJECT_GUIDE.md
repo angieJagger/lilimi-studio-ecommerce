@@ -713,3 +713,86 @@ Recovery procedures are documented in [deploy/RECOVERY.md](../deploy/RECOVERY.md
 - Update remaining demo copy, visual assets, and portfolio work.
 
 The application demonstrates customer, shop and administrator workflows, including deployed Stripe sandbox payments and email-based digital downloads. Real payments and automated physical fulfilment remain outside the current implementation.
+
+
+## Purchase confirmation PDF
+
+Each verified successful Stripe payment for an active order enqueues one
+`purchase_documents` row in the same transaction as the payment update.
+The order ID is unique, so repeated or distinct successful webhook events for
+the same order do not create additional documents. This includes physical,
+digital and mixed orders. A payment received after cancellation follows the
+existing payment-review flow and does not enqueue a purchase document.
+
+The PDF worker reads saved order item names, variants, quantities and prices,
+contact and delivery details, and the recorded payment date. It renders a Polish
+or English PDF using the embedded OFL-licensed Noto Sans font. Current Sandbox
+payments carry a visible test-mode label. Seller details and language-specific
+footer text are configuration fields for the store owner to finish.
+
+### Enable locally with Mailpit
+
+In the ignored `backend/src/main/resources/application-local.properties`, add
+the following settings and restart the backend with the local profile.
+Use the Mailpit SMTP configuration in `application-local.properties.example`.
+
+```properties
+lilimi.mail.purchase-document.enabled=true
+lilimi.purchase-document.seller-details=Lilimi Studio
+lilimi.purchase-document.footer-pl=
+lilimi.purchase-document.footer-en=
+```
+
+Seller details support multiple lines using the properties-file `\n` escape.
+The default seller text is `Lilimi Studio`. Footer fields default to empty.
+The worker is disabled unless explicitly enabled. Payment events still create
+queue entries while it is disabled, so enabling it processes pending entries.
+Existing payments recorded before this migration are not automatically backfilled.
+
+Complete a Sandbox purchase through the normal checkout and configured signed
+webhook, then open Mailpit at `http://localhost:8025`. In addition to the existing
+order-received message, expect a purchase confirmation with a PDF attachment.
+Digital orders also keep their existing download email. Verify both Polish and
+English orders and one physical or mixed order, including delivery costs.
+
+For deployment, pass the same Spring properties to the server backend through
+its protected configuration. The environment-variable switch is
+`LILIMI_MAIL_PURCHASEDOCUMENT_ENABLED=true`. Do not assume that adding a value
+to a Compose `.env` file makes it available inside the backend container.
+
+### Retries and retained document
+
+The first successful render stores the PDF bytes, recipient, subject and message
+in `purchase_documents`. These stored values are reused on retries. Configuration
+changes after rendering therefore do not alter that document. The worker locks
+one due row with `FOR UPDATE SKIP LOCKED`, preventing simultaneous sends by two
+workers. It sends at most five attempts, with delays of 1, 5, 15 and 60 minutes.
+Rendering and SMTP failures are recorded with non-sensitive error codes. SMTP
+failure does not change the confirmed payment.
+
+SMTP delivery and the database commit are separate operations. If SMTP accepts
+a message and the application loses the transaction before committing `sent`,
+the next attempt can deliver the same document again.
+
+Inspect delivery state without reading customer content:
+
+```sql
+SELECT order_id, status, attempts, next_attempt_at, sent_at, last_error_code
+FROM purchase_documents
+ORDER BY created_at DESC;
+```
+
+After resolving a failure, an operator can retry a specific failed entry using
+its verified order ID. Existing PDF bytes are preserved.
+
+```sql
+UPDATE purchase_documents
+SET status = 'pending', attempts = 0, next_attempt_at = CURRENT_TIMESTAMP,
+    sent_at = NULL, last_error_code = NULL
+WHERE order_id = '<verified-order-uuid>' AND status = 'failed';
+```
+
+The document contains customer data and is stored in PostgreSQL, included in
+database backups and removed by the order's delete cascade. It is delivered as
+an email attachment without a public file URL. The current renderer preserves
+Polish characters and replaces glyphs unsupported by the bundled font with `?`.

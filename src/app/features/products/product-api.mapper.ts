@@ -4,6 +4,7 @@ import type { Product } from './product.model';
 export function mapApiProductToProduct(response: ProductApiResponse): Product {
   const common = {
     id: response.id,
+    details: response.details,
     images: response.images ?? [],
     slug: response.slug,
     name: response.name,

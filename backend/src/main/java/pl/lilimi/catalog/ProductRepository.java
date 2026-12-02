@@ -95,7 +95,9 @@ public interface ProductRepository extends JpaRepository<Product, String> {
             e.height_mm AS "heightMm",
             e.placement AS "placement",
             v.price_in_grosz AS "priceInGrosz",
-            (stock.quantity > 0) AS "available"
+            (stock.quantity > 0) AS "available",
+        stock.composition_pl AS "compositionPl",
+        stock.composition_en AS "compositionEn"
         FROM garment_variants v
         JOIN garment_stock stock ON stock.id = v.stock_id
         JOIN products p ON p.id = v.product_id

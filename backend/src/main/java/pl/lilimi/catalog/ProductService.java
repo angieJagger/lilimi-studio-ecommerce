@@ -154,7 +154,9 @@ public class ProductService {
         variant.getPlacement(),
         variant.getPriceInGrosz(),
         "PLN",
-        variant.getAvailable()
+        variant.getAvailable(),
+        variant.getCompositionPl(),
+        variant.getCompositionEn()
       ))
       .toList();
 
@@ -210,7 +212,8 @@ public class ProductService {
         .map(image -> ProductImageResponse.from(image, product.getVersion()))
         .toList(),
       product.getPhysicalConfiguration() == null
-        ? List.of() : product.getPhysicalConfiguration().variantAttributes()
+        ? List.of() : product.getPhysicalConfiguration().variantAttributes(),
+      product.getDetails()
     );
   }
 }

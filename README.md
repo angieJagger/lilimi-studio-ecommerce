@@ -55,6 +55,14 @@ I am building Lilimi Studio for my own planned business. I design the interface 
 - **CI packages the tested backend artifact.** The backend image uses the JAR produced by the successful verification job, avoiding a second Maven build and dependency download inside Docker. Image scanning remains required before publication.
 - **Administrator notifications use a transactional outbox.** Queue entries commit with the business event. Telegram and email have independent delivery states, bounded retries and expiring worker leases. A unique constraint prevents duplicate queue entries; external delivery can still be repeated if sending succeeds but recording success fails.
 
+## Purchase documents
+
+Verified payments queue a purchase confirmation PDF for physical, digital and
+mixed orders. An opt-in worker sends the attachment, retains the rendered copy
+and retries delivery failures. Seller details and footer text are configurable.
+Sandbox documents carry a test-mode label.
+[Configuration and delivery checks](docs/PROJECT_GUIDE.md#purchase-confirmation-pdf)
+
 ## Digital purchase flow
 
 1. Checkout calculates prices on the server and snapshots the purchased items and digital package versions.

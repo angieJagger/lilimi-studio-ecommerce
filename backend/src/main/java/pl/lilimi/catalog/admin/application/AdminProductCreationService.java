@@ -90,6 +90,7 @@ public class AdminProductCreationService {
 
     var slug = slugFromName(request.pl().name(), productCode);
     var product = Product.createDraft(slug, productCode, productType);
+    product.changeFulfilmentOptions(request.madeToOrder(), request.personalizationAvailable());
     if (productType == ProductType.PHYSICAL) {
       product.changePhysicalConfiguration(request.physicalConfiguration());
       product.changeStockQuantity(request.stockQuantity());

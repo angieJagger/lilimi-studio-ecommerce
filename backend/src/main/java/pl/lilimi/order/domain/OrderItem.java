@@ -77,6 +77,25 @@ public class OrderItem {
   @Column(name = "line_total_in_grosz", nullable = false)
   private long lineTotalInGrosz;
 
+  @Column(name = "vat_rate", updatable = false)
+  private Integer vatRate;
+  @Column(name = "net_total_in_grosz", updatable = false)
+  private Long netTotalInGrosz;
+  @Column(name = "vat_total_in_grosz", updatable = false)
+  private Long vatTotalInGrosz;
+
+  public Integer getVatRate() { return vatRate; }
+  public Long getNetTotalInGrosz() { return netTotalInGrosz; }
+  public Long getVatTotalInGrosz() { return vatTotalInGrosz; }
+
+  public void snapshotVat(int rate) {
+    if (id != null || vatRate != null) throw new IllegalStateException("Tax snapshot is immutable");
+    var tax = VatAmounts.of(lineTotalInGrosz, rate);
+    vatRate = rate;
+    netTotalInGrosz = tax.net();
+    vatTotalInGrosz = tax.vat();
+  }
+
   protected OrderItem() {
     // Required by JPA.
   }

@@ -128,6 +128,9 @@ public class AdminProductEditService {
     var validated = files.stream().map(validator::validate).toList();
 
     // Reserve the product version before touching files or related rows.
+    product.changeFulfilmentOptions(request.madeToOrder(), request.personalizationAvailable());
+    product.changeDetails(request.details());
+    product.changeVatRate(request.vatRate());
     product.markImagesChanged();
     products.flush();
 

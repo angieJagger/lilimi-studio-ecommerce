@@ -47,3 +47,9 @@ lilimi.notifications.admin.email.enabled=false
 lilimi.notifications.admin.email.recipient=
 
 lilimi.notifications.admin.worker.enabled=false
+
+# Purchase PDF worker (local Mailpit preview)
+lilimi.mail.purchase-document.enabled=true
+lilimi.purchase-document.seller-details=Lilimi Studio
+lilimi.purchase-document.footer-pl=
+lilimi.purchase-document.footer-en=
