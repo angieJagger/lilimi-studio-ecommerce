@@ -20,8 +20,18 @@ public record CreateProductDraftRequest(
   String productCode,
   @Valid PhysicalDraftConfiguration physicalConfiguration,
   @Positive Integer digitalPriceInGrosz,
-  @PositiveOrZero Integer stockQuantity
+  @PositiveOrZero Integer stockQuantity,
+  Boolean madeToOrder,
+  Boolean personalizationAvailable
 ) {
+  public CreateProductDraftRequest(UpdateProductTranslationRequest pl,
+      UpdateProductTranslationRequest en, String productType, String productCode,
+      PhysicalDraftConfiguration physicalConfiguration, Integer digitalPriceInGrosz,
+      Integer stockQuantity) {
+    this(pl, en, productType, productCode, physicalConfiguration,
+        digitalPriceInGrosz, stockQuantity, null, null);
+  }
+
   public CreateProductDraftRequest {
     if (productType == null) {
       productType = "digital";

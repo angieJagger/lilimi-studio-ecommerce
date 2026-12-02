@@ -55,10 +55,10 @@
           }
 
           @if (currentProduct.category === 'embroidered-products' && currentProduct.productType === 'physical') {
-            <form #physicalForm (submit)="addPhysical($event, physicalForm)">
+            <form class="product-detail__variants" #physicalForm (submit)="addPhysical($event, physicalForm)">
               @for (attribute of currentProduct.variantAttributes ?? []; track attribute.name) {
-                <label class="form-field">
-                  {{ attribute.name }}
+                <label class="product-detail__variant">
+                  <span>{{ attribute.name }}</span>
                   <select [name]="attribute.name" required [disabled]="isCheckingPhysicalStock()" (change)="physicalFeedback.set(null)">
                     <option value="" disabled selected>{{ 'productDetail.chooseVariantValue' | transloco }}</option>
                     @for (value of attribute.values; track value) {
@@ -115,10 +115,12 @@
 
         <dl class="product-detail__specifications">
           @if (currentProduct.category === 'embroidery-patterns') {
+            @if (!hasCustomFileFormats()) {
             <div>
               <dt>{{ 'productDetail.fileFormats' | transloco }}</dt>
               <dd>{{ currentProduct.fileFormats.join(' · ') }}</dd>
             </div>
+            }
           } @else {
             <div>
               <dt>{{ 'productDetail.madeToOrder' | transloco }}</dt>
@@ -140,6 +142,12 @@
                   ) | transloco
                 }}
               </dd>
+            </div>
+          }
+          @for (detail of additionalDetails(); track detail.key) {
+            <div>
+              <dt>{{ detail.label }}</dt>
+              <dd class="product-detail__detail-value">{{ detail.value }}</dd>
             </div>
           }
         </dl>

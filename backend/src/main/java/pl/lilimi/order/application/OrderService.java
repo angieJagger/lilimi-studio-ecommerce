@@ -146,6 +146,9 @@ public class OrderService {
         orderItem.markStockReserved();
       }
       orderItems.add(orderItem);
+      var taxProduct = stockProduct != null ? stockProduct
+          : products.findById(orderItem.getProductId()).orElseThrow();
+      orderItem.snapshotVat(taxProduct.getVatRate());
     }
 
     orderItemRepository.saveAll(orderItems);

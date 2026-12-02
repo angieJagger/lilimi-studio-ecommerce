@@ -1,8 +1,10 @@
 package pl.lilimi.catalog.admin.api;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 public record UpdateGarmentVariantRequest(
   @NotNull
@@ -17,6 +19,26 @@ public record UpdateGarmentVariantRequest(
 
   @NotNull
   @PositiveOrZero
-  Long expectedVersion
+  Long expectedVersion,
+
+  @Size(max = 300)
+  String compositionPl,
+
+  @Size(max = 300)
+  String compositionEn
 ) {
+
+  @AssertTrue(
+    message = "Provide non-blank composition in both languages or omit both"
+  )
+  public boolean isCompositionValid() {
+    if (compositionPl == null && compositionEn == null) {
+      return true;
+    }
+
+    return compositionPl != null
+      && compositionEn != null
+      && !compositionPl.isBlank()
+      && !compositionEn.isBlank();
+  }
 }

@@ -6,9 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.context.ApplicationEventPublisher;
 
 import pl.lilimi.notification.admin.AdminNotificationQueue;
 import pl.lilimi.order.persistence.OrderRepository;
+import pl.lilimi.order.persistence.PurchaseDocumentRepository;
 import pl.lilimi.order.persistence.DigitalDownloadEmailRepository;
 import pl.lilimi.order.persistence.OrderItemRepository;
 import pl.lilimi.order.domain.OrderStatus;
@@ -16,6 +18,7 @@ import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.domain.PaymentAttemptStatus;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
 import pl.lilimi.payment.cancellation.CheckoutExpirationQueue;
+import pl.lilimi.payment.stripe.PaymentMethodLookupRequested;
 
 import java.time.Instant;
 import java.util.Set;
@@ -31,6 +34,7 @@ public class StripeWebhookProcessor {
     "checkout.session.expired"
   );
 
+  private final PurchaseDocumentRepository purchaseDocuments;
   private final OrderRepository orders;
   private final PaymentAttemptRepository attempts;
   private final StripeWebhookEventRepository events;
@@ -38,23 +42,28 @@ public class StripeWebhookProcessor {
   private final DigitalDownloadEmailRepository downloadEmails;
   private final OrderItemRepository items;
   private final AdminNotificationQueue adminNotifications;
+  private final ApplicationEventPublisher eventPublisher;
 
   public StripeWebhookProcessor(
     OrderRepository orders,
+    PurchaseDocumentRepository purchaseDocuments,
     PaymentAttemptRepository attempts,
     StripeWebhookEventRepository events,
     CheckoutExpirationQueue expirationQueue,
     DigitalDownloadEmailRepository downloadEmails,
     OrderItemRepository items,
-    AdminNotificationQueue adminNotifications
+    AdminNotificationQueue adminNotifications,
+    ApplicationEventPublisher eventPublisher
   ) {
     this.orders = orders;
+    this.purchaseDocuments = purchaseDocuments;
     this.attempts = attempts;
     this.events = events;
     this.expirationQueue = expirationQueue;
     this.downloadEmails = downloadEmails;
     this.items = items;
     this.adminNotifications = adminNotifications;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -146,6 +155,13 @@ public class StripeWebhookProcessor {
     }
 
     attempts.saveAndFlush(attempt);
+
+    if (attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
+      && attempt.getPaymentMethodType() == null) {
+      eventPublisher.publishEvent(
+        new PaymentMethodLookupRequested(attempt.getId())
+      );
+    }
 
     if (
       attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED

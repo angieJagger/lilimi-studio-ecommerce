@@ -287,6 +287,8 @@ describe('AdminProductEdit', () => {
         },
         expectedVersion: product.version,
         digitalPriceInGrosz: 2900,
+        details: { entries: [] },
+        vatRate: 23,
         images: [],
       },
       [],

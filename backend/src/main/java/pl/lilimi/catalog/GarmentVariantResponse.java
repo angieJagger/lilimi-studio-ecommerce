@@ -14,6 +14,8 @@ public record GarmentVariantResponse(
   String placement,
   int priceInGrosz,
   String currency,
-  boolean available
+  boolean available,
+  String compositionPl,
+  String compositionEn
 ) {
 }

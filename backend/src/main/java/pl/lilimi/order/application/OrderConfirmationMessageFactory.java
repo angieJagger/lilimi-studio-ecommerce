@@ -1,5 +1,9 @@
 package pl.lilimi.order.application;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
+
 import org.springframework.stereotype.Component;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderItem;
@@ -48,6 +52,219 @@ public class OrderConfirmationMessageFactory {
       + "This email is not a payment confirmation.\n"
     );
 
+    appendOrderDetails(text, order, items, polish);
+
+    text.append(polish
+      ? "\nLilimi Studio działa obecnie w wersji demonstracyjnej. "
+      + "Płatności są symulowane w Stripe Sandbox. Link do plików cyfrowych "
+      + "otrzymasz po potwierdzeniu płatności testowej.\n"
+      : "\nLilimi Studio is currently a demonstration application. "
+      + "Payments are simulated in Stripe Sandbox. Digital download links "
+      + "are sent after the test payment is confirmed.\n"
+    );
+
+    text.append("\nLilimi Studio\n");
+
+    return new OrderConfirmationMessage(
+      order.getContact().getEmail(),
+      polish
+        ? "Lilimi Studio — przyjęliśmy zamówienie " + order.getId()
+        : "Lilimi Studio — order received " + order.getId(),
+      text.toString()
+    );
+  }
+
+
+  public OrderConfirmationMessage createPurchaseDocument(
+    Order order, List<OrderItem> items, Instant paidAt,
+    boolean sandbox, String sellerDetails, String footer
+  ) {
+    Objects.requireNonNull(order.getId(), "Saved order is required");
+    Objects.requireNonNull(paidAt, "Payment date is required");
+    if (items.isEmpty()) {
+      throw new IllegalArgumentException("Order items must not be empty");
+    }
+    boolean polish = "pl".equals(order.getLanguage());
+    var title = polish ? "Potwierdzenie zakupu" : "Purchase confirmation";
+    var text = new StringBuilder(title).append("\n\n");
+    if (sandbox) {
+      text.append(polish
+        ? "TRYB TESTOWY — płatność Stripe Sandbox\n\n"
+        : "TEST MODE — Stripe Sandbox payment\n\n");
+    }
+    line(text, polish ? "Numer zamówienia" : "Order reference", order.getId().toString());
+    var dateFormat = DateTimeFormatter
+      .ofPattern("yyyy-MM-dd HH:mm:ss XXX")
+      .withZone(ZoneId.of("Europe/Warsaw"));
+    line(text, polish ? "Data zamówienia" : "Order date", dateFormat.format(order.getCreatedAt()));
+    line(text, polish ? "Data płatności" : "Payment date", dateFormat.format(paidAt));
+    line(text, polish ? "Status płatności" : "Payment status", polish ? "Potwierdzona" : "Confirmed");
+    text.append(polish ? "\nSPRZEDAWCA\n" : "\nSELLER\n");
+    text.append(sellerDetails).append("\n");
+    appendOrderDetails(text, order, items, polish);
+    if (!footer.isBlank()) {
+      text.append("\n").append(footer).append("\n");
+    }
+    return new OrderConfirmationMessage(order.getContact().getEmail(),
+      "Lilimi Studio — " + title + " " + order.getId(), text.toString());
+  }
+
+  public PurchaseDocumentData createPurchaseDocumentData(
+    Order order,
+    List<OrderItem> items,
+    Instant paidAt,
+    boolean sandbox,
+    String sellerDetails,
+    String footer,
+    String paymentMethod
+  ) {
+    Objects.requireNonNull(order.getId(), "Saved order is required");
+    Objects.requireNonNull(paidAt, "Payment date is required");
+
+    if (items.isEmpty()) {
+      throw new IllegalArgumentException("Order items must not be empty");
+    }
+
+    boolean polish = "pl".equals(order.getLanguage());
+    var zone = ZoneId.of("Europe/Warsaw");
+    var dateFormat = DateTimeFormatter
+      .ofPattern("yyyy-MM-dd HH:mm")
+      .withZone(zone);
+
+    var rows = items.stream().map(item -> {
+      var details = new java.util.ArrayList<String>();
+
+      if ("sweatshirt".equals(item.getKind())) {
+        addDocumentDetail(details,
+          polish ? "Wzór haftu" : "Embroidery pattern",
+          item.getPatternName());
+        addDocumentDetail(details,
+          polish ? "Krój" : "Fit",
+          translate(item.getFit(), polish));
+        addDocumentDetail(details,
+          polish ? "Rozmiar" : "Size",
+          item.getSize());
+        addDocumentDetail(details,
+          polish ? "Kolor" : "Colour",
+          translate(item.getColor(), polish));
+        addDocumentDetail(details,
+          polish ? "Haft" : "Embroidery",
+          translate(item.getEmbroideryOptionId(), polish));
+      }
+
+      addDocumentDetail(details,
+        polish ? "Wariant" : "Variant",
+        item.getPhysicalOptions());
+
+      return new PurchaseDocumentData.Item(
+        singleLine(item.getProductName()),
+        details,
+        item.getQuantity(),
+        item.getVatRate() == null ? "—" : money(
+          pl.lilimi.order.domain.VatAmounts.of(item.getUnitPriceInGrosz(), item.getVatRate()).net(), order, polish),
+        money(item.getLineTotalInGrosz(), order, polish),
+        item.getNetTotalInGrosz() == null ? "—" : money(item.getNetTotalInGrosz(), order, polish),
+        item.getVatRate() == null ? "—" : item.getVatRate() + "%",
+        item.getVatTotalInGrosz() == null ? "—" : money(item.getVatTotalInGrosz(), order, polish)
+      );
+    }).toList();
+
+    var documentRows = new java.util.ArrayList<>(rows);
+    var deliveryTaxes = pl.lilimi.order.domain.VatAmounts.delivery(order.getDeliveryPriceInGrosz(), items);
+    var taxGroups = new java.util.TreeMap<Integer, long[]>();
+    boolean taxKnown = items.stream().allMatch(item -> item.getVatRate() != null)
+      && (order.getDeliveryPriceInGrosz() == 0 || !deliveryTaxes.isEmpty());
+    if (taxKnown) {
+      for (var item : items) {
+        var group = taxGroups.computeIfAbsent(item.getVatRate(), ignored -> new long[3]);
+        group[0] = Math.addExact(group[0], item.getNetTotalInGrosz());
+        group[1] = Math.addExact(group[1], item.getVatTotalInGrosz());
+        group[2] = Math.addExact(group[2], item.getLineTotalInGrosz());
+      }
+      for (var tax : deliveryTaxes) {
+        var group = taxGroups.computeIfAbsent(tax.rate(), ignored -> new long[3]);
+        group[0] = Math.addExact(group[0], tax.net());
+        group[1] = Math.addExact(group[1], tax.vat());
+        group[2] = Math.addExact(group[2], tax.gross());
+        documentRows.add(new PurchaseDocumentData.Item(polish ? "Dostawa" : "Delivery", List.of(), 1,
+          money(tax.net(), order, polish), money(tax.gross(), order, polish),
+          money(tax.net(), order, polish), tax.rate() + "%", money(tax.vat(), order, polish)));
+      }
+    }
+    var taxes = taxGroups.entrySet().stream().map(entry -> new PurchaseDocumentData.TaxLine(
+      entry.getKey() + "%", money(entry.getValue()[0], order, polish),
+      money(entry.getValue()[1], order, polish), money(entry.getValue()[2], order, polish))).toList();
+    String netTotal = taxKnown ? money(taxGroups.values().stream()
+      .mapToLong(group -> group[0]).reduce(0L, Math::addExact), order, polish) : null;
+
+    var deliveryDetails = new java.util.ArrayList<String>();
+    var delivery = order.getDelivery();
+
+    if ("courier".equals(delivery.getKind())) {
+      addDocumentDetail(deliveryDetails,
+        polish ? "Przewoźnik" : "Courier",
+        translate(delivery.getMethodId(), polish));
+      addDocumentDetail(deliveryDetails,
+        polish ? "Adres" : "Address",
+        delivery.getAddressLine1());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Dodatkowe dane" : "Address details",
+        delivery.getAddressLine2());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Kod pocztowy" : "Postal code",
+        delivery.getPostalCode());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Miejscowość" : "City",
+        delivery.getCity());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Kraj" : "Country",
+        delivery.getCountryCode());
+    } else {
+      deliveryDetails.add(polish
+        ? "Produkty cyfrowe — bez dostawy kurierskiej."
+        : "Digital products — no courier delivery.");
+    }
+
+    String documentNumber = "LILIMI/"
+      + paidAt.atZone(zone).getYear()
+      + "/" + order.getId();
+
+    return new PurchaseDocumentData(
+      polish,
+      sandbox,
+      documentNumber,
+      order.getId().toString(),
+      dateFormat.format(order.getCreatedAt()),
+      dateFormat.format(paidAt),
+      paymentMethod,
+      sellerDetails,
+      "contact@lilimistudio.com",
+      order.getContact().getFullName(),
+      order.getContact().getEmail(),
+      documentRows,
+      money(order.getSubtotalInGrosz(), order, polish),
+      money(order.getDeliveryPriceInGrosz(), order, polish),
+      money(order.getTotalInGrosz(), order, polish),
+      deliveryDetails,
+      footer,
+      netTotal,
+      taxes
+    );
+  }
+
+  private static void addDocumentDetail(
+    List<String> details,
+    String label,
+    String value
+  ) {
+    if (value != null && !value.isBlank()) {
+      details.add(label + ": " + singleLine(value));
+    }
+  }
+
+  private static void appendOrderDetails(
+    StringBuilder text, Order order, List<OrderItem> items, boolean polish
+  ) {
     text.append(polish
       ? "\nPRODUKTY\n"
       : "\nITEMS\n"
@@ -213,24 +430,6 @@ public class OrderConfirmationMessageFactory {
       );
     }
 
-    text.append(polish
-      ? "\nLilimi Studio działa obecnie w wersji demonstracyjnej. "
-      + "Nie pobrano płatności. Realizacja zamówień i automatyczne "
-      + "udostępnianie zakupionych plików nie są jeszcze dostępne.\n"
-      : "\nLilimi Studio is currently a demonstration application. "
-      + "No payment has been collected. Order fulfilment and "
-      + "automatic delivery of purchased files are not yet available.\n"
-    );
-
-    text.append("\nLilimi Studio\n");
-
-    return new OrderConfirmationMessage(
-      contact.getEmail(),
-      polish
-        ? "Lilimi Studio — przyjęliśmy zamówienie " + order.getId()
-        : "Lilimi Studio — order received " + order.getId(),
-      text.toString()
-    );
   }
 
   private static void line(

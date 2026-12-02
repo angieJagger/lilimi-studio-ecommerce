@@ -20,7 +20,9 @@ public record AdminProductDetailsResponse(
   Integer digitalPriceInGrosz,
   PhysicalDraftConfiguration physicalConfiguration,
   Integer stockQuantity,
-  List<AdminProductTranslationResponse> translations
+  List<AdminProductTranslationResponse> translations,
+  pl.lilimi.catalog.ProductDetails details,
+  int vatRate
 ) {
 
   public AdminProductDetailsResponse {
@@ -51,7 +53,9 @@ public record AdminProductDetailsResponse(
             AdminProductTranslationResponse::language
           )
         )
-        .toList()
+        .toList(),
+      product.getDetails(),
+      product.getVatRate()
     );
   }
 }

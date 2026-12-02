@@ -29,6 +29,8 @@ export interface PhysicalDraftConfiguration {
 }
 
 export interface CreateProductDraftRequest {
+  readonly madeToOrder?: boolean;
+  readonly personalizationAvailable?: boolean;
   readonly productType: 'digital' | 'physical';
   readonly pl: UpdateProductTranslationRequest;
   readonly en: UpdateProductTranslationRequest;
@@ -60,6 +62,8 @@ export interface AdminProductTranslation {
 }
 
 export interface AdminProductDetails extends AdminProductSummary {
+  readonly vatRate?: number;
+  readonly details?: import('../../products/product-details.model').ProductDetails | null;
   readonly digitalPriceInGrosz: number | null;
   readonly physicalConfiguration?: PhysicalDraftConfiguration | null;
   readonly translations: readonly AdminProductTranslation[];
@@ -123,6 +127,10 @@ export interface UpdateGarmentVariantRequest {
 }
 
 export interface SaveProductRequest {
+  readonly vatRate?: number;
+  readonly details?: import('../../products/product-details.model').ProductDetails;
+  readonly madeToOrder?: boolean;
+  readonly personalizationAvailable?: boolean;
   readonly expectedVersion: number;
   readonly pl: UpdateProductTranslationRequest;
   readonly en: UpdateProductTranslationRequest;

@@ -1,5 +1,18 @@
 package pl.lilimi.payment.webhook;
 
+import pl.lilimi.order.application.PurchaseDocumentProcessor;
+import pl.lilimi.order.application.PurchaseDocumentMailService;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.mail.MailSendException;
+import org.mockito.Mockito;
+import org.mockito.ArgumentMatchers;
+import org.mockito.ArgumentCaptor;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executors;
+
 import com.stripe.Stripe;
 import com.stripe.model.Event;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +60,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(PostgresTestConfiguration.class)
 class StripeWebhookProcessorIntegrationTest {
 
+  @Autowired
+  private PurchaseDocumentProcessor purchaseProcessor;
+
+  @MockitoBean
+  private PurchaseDocumentMailService purchaseMail;
+
   private static final String SECRET =
     "whsec_processor_integration_test";
 
@@ -70,6 +89,17 @@ class StripeWebhookProcessorIntegrationTest {
 
   @Autowired
   private OrderStockReservationService stockReservations;
+
+  @Autowired
+  private org.springframework.transaction.PlatformTransactionManager
+    transactionManager;
+
+  @Autowired
+  private java.time.Clock clock;
+
+  @Autowired
+  private pl.lilimi.order.persistence.PurchaseDocumentRepository
+    purchaseDocuments;
 
   private final List<String> eventIds = new ArrayList<>();
 
@@ -523,6 +553,152 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(count).isZero();
   }
 
+
+  @Test
+  void purchaseDocumentIsQueuedOnceForRepeatedSuccessfulEvents()
+    throws Exception {
+
+    var paid = event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_document"
+    );
+
+    processor.process(paid);
+    processor.process(paid);
+    processor.process(event(
+      "checkout.session.async_payment_succeeded",
+      "complete",
+      "paid",
+      2900,
+      "pi_document"
+    ));
+
+    // Payment is confirmed, but method lookup has not completed.
+    assertThat(savedAttempt().getStatus())
+      .isEqualTo(PaymentAttemptStatus.SUCCEEDED);
+    assertThat(documentCount()).isZero();
+
+    completePaymentMethodLookup();
+    completePaymentMethodLookup();
+
+    assertThat(documentCount()).isEqualTo(1);
+
+    assertThat(jdbc.queryForObject(
+      "SELECT sandbox FROM purchase_documents WHERE order_id = ?",
+      Boolean.class,
+      orderId
+    )).isTrue();
+  }
+
+  @Test
+  void unpaidAndInvalidEventsDoNotQueuePurchaseDocuments() throws Exception {
+    processor.process(event("checkout.session.completed", "complete", "unpaid", 2900, null));
+    assertThat(documentCount()).isZero();
+    assertInvalid(event("checkout.session.completed", "complete", "paid", 3000, "pi_wrong"));
+    assertThat(documentCount()).isZero();
+  }
+
+  @Test
+  void paymentAfterCancellationDoesNotQueuePurchaseDocument() throws Exception {
+    var order = orders.findById(orderId).orElseThrow();
+    order.changeStatus(OrderStatus.CANCELLED);
+    orders.saveAndFlush(order);
+    processor.process(event("checkout.session.completed", "complete", "paid", 2900, "pi_cancelled_document"));
+    assertThat(documentCount()).isZero();
+  }
+
+  @Test
+  void documentSurvivesMailFailureAndRetrySendsIdenticalPdf() throws Exception {
+    addDigitalItemWithPackage();
+    processor.process(event("checkout.session.completed", "complete", "paid", 2900, "pi_pdf_retry"));
+    completePaymentMethodLookup();
+    Mockito.doThrow(new MailSendException("offline"))
+      .doNothing().when(purchaseMail).send(ArgumentMatchers.any(),
+        ArgumentMatchers.any(), ArgumentMatchers.any());
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    var pdf = jdbc.queryForObject("SELECT pdf FROM purchase_documents WHERE order_id = ?", byte[].class, orderId);
+    assertThat(pdf).startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+    assertThat(jdbc.queryForObject("SELECT status FROM purchase_documents WHERE order_id = ?", String.class, orderId))
+      .isEqualTo("pending");
+    assertThat(savedAttempt().getStatus()).isEqualTo(PaymentAttemptStatus.SUCCEEDED);
+    assertThat(purchaseProcessor.processNext()).isFalse();
+    try (var document = Loader.loadPDF(pdf)) {
+      var text = new PDFTextStripper().getText(document);
+      assertThat(text).contains("TEST MODE", "Leśny smok", "29.00 PLN", orderId.toString());
+    }
+    jdbc.update("UPDATE order_items SET product_name = 'Later change' WHERE order_id = ?", orderId);
+    jdbc.update("""
+    UPDATE purchase_documents
+    SET next_attempt_at = CURRENT_TIMESTAMP - INTERVAL '1 minute'
+    WHERE order_id = ?
+    """,
+      orderId
+    );
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+    var captured = ArgumentCaptor.forClass(byte[].class);
+    Mockito.verify(purchaseMail, Mockito.times(2)).send(
+      ArgumentMatchers.eq(orderId), ArgumentMatchers.any(), captured.capture());
+    assertThat(captured.getAllValues().get(0)).isEqualTo(pdf);
+    assertThat(captured.getAllValues().get(1)).isEqualTo(pdf);
+    assertThat(jdbc.queryForObject("SELECT status FROM purchase_documents WHERE order_id = ?", String.class, orderId))
+      .isEqualTo("sent");
+  }
+
+  @Test
+  void purchaseWorkerStopsAfterFiveFailures() throws Exception {
+    addDigitalItemWithPackage();
+    processor.process(event("checkout.session.completed", "complete", "paid", 2900, "pi_pdf_failed"));
+    completePaymentMethodLookup();
+    jdbc.update("UPDATE purchase_documents SET attempts = 4 WHERE order_id = ?", orderId);
+    Mockito.doThrow(new MailSendException("offline"))
+      .when(purchaseMail).send(ArgumentMatchers.any(), ArgumentMatchers.any(),
+        ArgumentMatchers.any());
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+    assertThat(jdbc.queryForObject("SELECT status FROM purchase_documents WHERE order_id = ?", String.class, orderId))
+      .isEqualTo("failed");
+  }
+
+  @Test
+  void concurrentPurchaseWorkerSkipsLockedDocument() throws Exception {
+    addDigitalItemWithPackage();
+    processor.process(event("checkout.session.completed", "complete", "paid", 2900, "pi_pdf_lock"));
+    completePaymentMethodLookup();
+    var started = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    Mockito.doAnswer(invocation -> {
+      started.countDown();
+      if (!release.await(20, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("Timed out waiting for mail simulation");
+      }
+      return null;
+    }).when(purchaseMail).send(ArgumentMatchers.any(), ArgumentMatchers.any(),
+      ArgumentMatchers.any());
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      try {
+        var first = executor.submit(() -> purchaseProcessor.processNext());
+        assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(executor.submit(() -> purchaseProcessor.processNext())
+          .get(10, TimeUnit.SECONDS)).isFalse();
+        release.countDown();
+        assertThat(first.get(10, TimeUnit.SECONDS)).isTrue();
+      } finally {
+        release.countDown();
+      }
+    }
+    Mockito.verify(purchaseMail).send(ArgumentMatchers.eq(orderId),
+      ArgumentMatchers.any(), ArgumentMatchers.any());
+  }
+
+  private long documentCount() {
+    return jdbc.queryForObject("SELECT count(*) FROM purchase_documents WHERE order_id = ?", Long.class, orderId);
+  }
+
   private void addDigitalItemWithPackage() {
     packageId = DigitalPackageTestData.createHistoricalPackage(
       jdbc,
@@ -648,5 +824,29 @@ class StripeWebhookProcessorIntegrationTest {
 
     return new StripeWebhookVerifier(SECRET)
       .verify(payload, signature);
+  }
+
+  private void completePaymentMethodLookup() throws Exception {
+    var gateway = Mockito.mock(
+      pl.lilimi.payment.stripe.StripePaymentMethodGateway.class
+    );
+
+    Mockito.when(gateway.fetch(ArgumentMatchers.any()))
+      .thenReturn("card");
+
+    var worker =
+      new pl.lilimi.payment.stripe.PaymentMethodLookupWorker(
+        attempts,
+        gateway,
+        clock,
+        transactionManager,
+        orders,
+        purchaseDocuments
+      );
+
+    worker.processAttempt(attemptId);
+
+    assertThat(savedAttempt().getPaymentMethodType())
+      .isEqualTo("card");
   }
 }

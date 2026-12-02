@@ -65,4 +65,21 @@ public interface PaymentAttemptRepository
   List<PaymentAttempt> findPaymentSummaries(
     @Param("orderIds") Collection<UUID> orderIds
   );
+
+  @Query("""
+    select attempt
+    from PaymentAttempt attempt
+    where attempt.status = :status
+      and attempt.paymentMethodType is null
+      and attempt.paymentMethodLookupAttempts < 5
+    """)
+  List<PaymentAttempt> findUnfinishedPaymentMethodLookups(
+    @Param("status") PaymentAttemptStatus status
+  );
+
+  Optional<PaymentAttempt>
+  findFirstByOrderIdAndStatusOrderByPaidAtDescIdDesc(
+    UUID orderId,
+    PaymentAttemptStatus status
+  );
 }

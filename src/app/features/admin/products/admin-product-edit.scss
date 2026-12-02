@@ -3,6 +3,13 @@
   padding: 40px 16px;
 }
 
+.product-edit__options {
+  display: grid;
+  gap: 12px;
+  > label { display: flex; align-items: center; gap: 10px; }
+  input[type='checkbox'] { width: 18px; height: 18px; min-width: 18px; padding: 0; }
+}
+
 .product-edit {
   max-width: 900px;
   margin: 0 auto;

@@ -86,6 +86,26 @@
       [attr.aria-busy]="isSaving()"
     >
       <fieldset class="product-edit__fields" [disabled]="isSaving() || hasBlockingSaveError()">
+        <div class="form-field">
+          <label for="product-vat-rate">{{ transloco.getActiveLang() === 'pl' ? 'Stawka VAT (%)' : 'VAT rate (%)' }}</label>
+          <input id="product-vat-rate" name="vatRate" type="number" min="0" max="100" step="1" required
+            [value]="details.vatRate ?? 23" />
+          <p>{{ transloco.getActiveLang() === 'pl'
+            ? 'Cena produktu zawiera VAT. Stawka 0% nie oznacza zwolnienia z VAT.'
+            : 'The product price includes VAT. A 0% rate does not mean VAT exemption.' }}</p>
+        </div>
+        @if (details.productType !== 'digital') {
+          <div class="product-edit__options">
+            <label>
+              <input type="checkbox" name="madeToOrder" [checked]="details.madeToOrder" />
+              <span>{{ 'productDetail.madeToOrder' | transloco }}</span>
+            </label>
+            <label>
+              <input type="checkbox" name="personalizationAvailable" [checked]="details.personalizationAvailable" />
+              <span>{{ 'productDetail.personalization' | transloco }}</span>
+            </label>
+          </div>
+        }
         @if (details.productType === 'digital' || details.productType === 'physical') {
           <section aria-labelledby="product-price-title">
             <h2 id="product-price-title">{{ 'adminProducts.edit.price.title' | transloco }}</h2>
@@ -133,6 +153,25 @@
         }
 
         @for (group of translationGroups; track group.language) {
+          <fieldset class="product-edit__language">
+            <legend>
+              {{ 'productDetail.detailsTitle' | transloco }} — {{ group.language.toUpperCase() }}
+            </legend>
+            @for (field of detailFields(details.productType === 'digital'); track field.key) {
+              <div class="form-field">
+                <label [for]="'detail-' + field.key + '-' + group.language">
+                  {{ group.language === 'pl' ? field.pl : field.en }}
+                </label>
+                <textarea
+                  [id]="'detail-' + field.key + '-' + group.language"
+                  [name]="'detail-' + field.key + '-' + group.language"
+                  [value]="detailValue(field.key, group.language)"
+                  maxlength="2000"
+                  rows="3"
+                ></textarea>
+              </div>
+            }
+          </fieldset>
           <fieldset class="product-edit__language">
             <legend>
               {{ 'adminProducts.edit.languages.' + group.language | transloco }}

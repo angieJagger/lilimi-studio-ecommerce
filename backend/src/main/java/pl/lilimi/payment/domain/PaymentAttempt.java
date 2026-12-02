@@ -71,6 +71,9 @@ public class PaymentAttempt {
   )
   private String stripePaymentIntentId;
 
+  @Column(name = "payment_method_type", length = 64)
+  private String paymentMethodType;
+
   @Column(name = "livemode", nullable = false, updatable = false)
   private boolean livemode;
 
@@ -82,6 +85,12 @@ public class PaymentAttempt {
 
   @Column(name = "paid_at")
   private Instant paidAt;
+
+  @Column(name = "payment_method_lookup_attempts", nullable = false)
+  private int paymentMethodLookupAttempts;
+
+  @Column(name = "payment_method_lookup_next_at")
+  private Instant paymentMethodLookupNextAt;
 
   @Version
   @Column(name = "version", nullable = false)
@@ -291,6 +300,51 @@ public class PaymentAttempt {
     return value.strip().toUpperCase(Locale.ROOT);
   }
 
+  public void recordPaymentMethodType(String value) {
+    if (status != PaymentAttemptStatus.SUCCEEDED) {
+      throw new IllegalStateException(
+        "Payment method requires a confirmed payment"
+      );
+    }
+
+    if (value == null || value.isBlank()
+      || value.length() > 64
+      || !value.equals(value.strip())) {
+      throw new IllegalArgumentException(
+        "Invalid payment method type"
+      );
+    }
+
+    if (paymentMethodType != null
+      && !paymentMethodType.equals(value)) {
+      throw new IllegalStateException(
+        "A different payment method was already recorded"
+      );
+    }
+
+    this.paymentMethodType = value;
+  }
+
+  public void postponePaymentMethodLookup(Instant nextAttemptAt) {
+    Objects.requireNonNull(nextAttemptAt, "Next attempt time is required");
+
+    if (status != PaymentAttemptStatus.SUCCEEDED
+      || paymentMethodType != null) {
+      throw new IllegalStateException(
+        "Only a confirmed payment without a method can be retried"
+      );
+    }
+
+    paymentMethodLookupAttempts = Math.incrementExact(
+      paymentMethodLookupAttempts
+    );
+    paymentMethodLookupNextAt = nextAttemptAt;
+  }
+
+  public String getPaymentMethodType() {
+    return paymentMethodType;
+  }
+
   public UUID getId() {
     return id;
   }
@@ -341,5 +395,13 @@ public class PaymentAttempt {
 
   public long getVersion() {
     return version;
+  }
+
+  public int getPaymentMethodLookupAttempts() {
+    return paymentMethodLookupAttempts;
+  }
+
+  public Instant getPaymentMethodLookupNextAt() {
+    return paymentMethodLookupNextAt;
   }
 }

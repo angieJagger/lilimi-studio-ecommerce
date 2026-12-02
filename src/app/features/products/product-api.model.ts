@@ -1,6 +1,7 @@
 import type { LocalizedText, ProductImage, EmbroideredProduct, ProductVariantAttribute } from './product.model';
 
 export interface ProductApiResponse {
+  readonly details?: import('./product-details.model').ProductDetails | null;
   readonly images?: readonly ProductImage[];
   readonly id: string;
   readonly slug: string;

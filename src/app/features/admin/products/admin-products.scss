@@ -217,3 +217,9 @@ button:focus-visible {
   display: block;
   margin-top: 8px;
 }
+:host .product-draft-options {
+  display: grid;
+  gap: 12px;
+  > label { display: flex; align-items: center; gap: 10px; }
+  input[type='checkbox'] { width: 18px; height: 18px; min-width: 18px; padding: 0; }
+}

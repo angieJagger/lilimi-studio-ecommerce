@@ -114,6 +114,10 @@ export class AdminProducts {
       pl: { name: field('namePl'), description: field('descriptionPl') },
       en: { name: field('nameEn'), description: field('descriptionEn') },
       productCode: field('productCode') || undefined,
+      ...(productType === 'physical' ? {
+        madeToOrder: fields.has('madeToOrder'),
+        personalizationAvailable: fields.has('personalizationAvailable'),
+      } : {}),
     };
 
     const price = Math.round(Number(field('price').replace(',', '.')) * 100);

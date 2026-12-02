@@ -188,6 +188,8 @@ describe('AdminProducts', () => {
       pl: { name: 'Breloczek', description: 'Breloczek z haftem.' },
       en: { name: 'Keyring', description: 'An embroidered keyring.' },
       productCode: undefined,
+      madeToOrder: false,
+      personalizationAvailable: false,
       stockQuantity: 4,
       physicalConfiguration: {
         category: 'Breloczki',
