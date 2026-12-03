@@ -14,8 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import pl.lilimi.CustomerMessagesTestSupport;
 import pl.lilimi.order.application.*;
 import pl.lilimi.order.domain.*;
+
 import java.time.Instant;
 import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +33,10 @@ class PurchaseDocumentTest {
     ReflectionTestUtils.setField(order, "id", id);
     ReflectionTestUtils.setField(order, "createdAt", Instant.parse("2026-12-01T10:00:00Z"));
     var item = OrderItem.digital(order, 1, "pattern-001", "Leśny smok — wzór haftu", UUID.randomUUID(), 2900);
-    var confirmation = new OrderConfirmationMessageFactory().createPurchaseDocument(order, List.of(item),
+    var confirmation = new OrderConfirmationMessageFactory(
+      CustomerMessagesTestSupport.createMessages(),
+      "Lilimi Studio"
+    ).createPurchaseDocument(order, List.of(item),
       Instant.parse("2026-12-01T10:01:00Z"), true, "Lilimi Studio\n[Dane sprzedawcy do uzupełnienia]", "");
     var pdf = new PurchaseDocumentPdf().render(confirmation.text());
     try (var document = Loader.loadPDF(pdf)) {
@@ -83,7 +89,10 @@ class PurchaseDocumentTest {
       "pattern-001", "Forest dragon", "women", "M", "black", "small-front", 2, 29900);
     var physical = OrderItem.physical(order, 2, "physical-001", "Mug", Map.of("Capacity", "300 ml"), 1, 4000);
     var digital = OrderItem.digital(order, 3, "pattern-001", "Forest dragon ZIP", UUID.randomUUID(), 2900);
-    var message = new OrderConfirmationMessageFactory().createPurchaseDocument(order,
+    var message = new OrderConfirmationMessageFactory(
+      CustomerMessagesTestSupport.createMessages(),
+      "Lilimi Studio"
+    ).createPurchaseDocument(order,
       List.of(garment, physical, digital), date.plusSeconds(60), true, "Lilimi Studio", "Contact us by email.");
     assertThat(message.text()).contains("Quantity: 2", "Size: M", "Colour: Black",
       "Embroidery: Small front embroidery", "Variant: Capacity: 300 ml",

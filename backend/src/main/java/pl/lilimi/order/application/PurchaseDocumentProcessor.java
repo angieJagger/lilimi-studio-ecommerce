@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import pl.lilimi.order.domain.OrderStatus;
 import pl.lilimi.order.persistence.OrderRepository;
 import pl.lilimi.order.persistence.OrderItemRepository;
 import pl.lilimi.order.persistence.PurchaseDocumentRepository;
@@ -34,13 +35,14 @@ public class PurchaseDocumentProcessor {
   private final String footerPl;
   private final String footerEn;
   private final PaymentAttemptRepository payments;
+  private final PurchaseDownloadSectionFactory downloadSections;
 
   public PurchaseDocumentProcessor(PurchaseDocumentRepository queue, OrderRepository orders,
     OrderItemRepository items, OrderConfirmationMessageFactory messages,
     PurchaseDocumentPdf renderer, PurchaseDocumentMailService mail, Clock clock,
     @Value("${lilimi.purchase-document.seller-details:Lilimi Studio}") String sellerDetails,
     @Value("${lilimi.purchase-document.footer-pl:}") String footerPl,
-    @Value("${lilimi.purchase-document.footer-en:}") String footerEn, PaymentAttemptRepository payments) {
+    @Value("${lilimi.purchase-document.footer-en:}") String footerEn, PaymentAttemptRepository payments, PurchaseDownloadSectionFactory downloadSections) {
     this.queue = queue;
     this.orders = orders;
     this.items = items;
@@ -52,23 +54,42 @@ public class PurchaseDocumentProcessor {
     this.footerPl = footerPl;
     this.footerEn = footerEn;
     this.payments = payments;
+    this.downloadSections = downloadSections;
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public boolean processNext() {
     var pending = queue.lockNext(clock.instant());
+
     if (pending.isEmpty()) {
       return false;
     }
+
     var entry = pending.orElseThrow();
+
+    var order = orders.findByIdForUpdate(entry.orderId())
+      .orElseThrow();
+
+    if (order.getStatus() == OrderStatus.CANCELLED) {
+      queue.recordFailure(
+        entry.orderId(),
+        false,
+        clock.instant(),
+        "ORDER_CANCELLED"
+      );
+      return true;
+    }
+
     String errorCode = "DOCUMENT_GENERATION_FAILED";
+
     try {
       byte[] pdf = entry.pdf();
       OrderConfirmationMessage message;
+
       if (pdf == null) {
-        var order = orders.findById(entry.orderId()).orElseThrow();
-        var orderItems = items.findByOrder_IdOrderByPositionAsc(entry.orderId());
-        var footer = "pl".equals(order.getLanguage()) ? footerPl : footerEn;
+        var orderItems =
+          items.findByOrder_IdOrderByPositionAsc(entry.orderId());
+
         var payment = payments
           .findFirstByOrderIdAndStatusOrderByPaidAtDescIdDesc(
             entry.orderId(),
@@ -79,28 +100,22 @@ public class PurchaseDocumentProcessor {
           ));
 
         boolean polish = "pl".equals(order.getLanguage());
+        String footer = polish ? footerPl : footerEn;
 
         String paymentMethod = PaymentMethodLabel.of(
           payment.getPaymentMethodType(),
           polish
         );
-        var baseMessage = messages.createPurchaseDocument(
+
+        var baseMessage = messages.createPurchaseEmail(
           order,
           orderItems,
           entry.paidAt(),
           entry.sandbox(),
           sellerDetails,
-          footer
-        );
-
-        message = new OrderConfirmationMessage(
-          baseMessage.recipient(),
-          baseMessage.subject(),
-          baseMessage.text()
-            + "\n"
-            + (polish ? "Sposób płatności: " : "Payment method: ")
-            + paymentMethod
-            + "\n"
+          footer,
+          paymentMethod,
+          ""
         );
 
         var data = messages.createPurchaseDocumentData(
@@ -114,20 +129,109 @@ public class PurchaseDocumentProcessor {
         );
 
         pdf = renderer.render(data);
-        queue.saveDocument(entry.orderId(), message.recipient(), message.subject(), message.text(), pdf);
+
+        var section = downloadSections.create(order);
+        String text = appendDownloadSection(
+          baseMessage.text(),
+          section.text()
+        );
+
+        message = new OrderConfirmationMessage(
+          baseMessage.recipient(),
+          baseMessage.subject(),
+          text
+        );
+
+        queue.saveDocument(
+          entry.orderId(),
+          message.recipient(),
+          message.subject(),
+          baseMessage.text(),
+          message.text(),
+          pdf,
+          section.expiresAt()
+        );
       } else {
-        message = new OrderConfirmationMessage(entry.recipient(), entry.subject(), entry.text());
+        String text = entry.text();
+
+        boolean hasDownloads =
+          items.existsByOrder_IdAndKindAndDigitalPackageIdIsNotNull(
+            entry.orderId(),
+            "digital"
+          );
+
+        boolean needsFreshLink = hasDownloads
+          && (
+          entry.downloadExpiresAt() == null
+            || !entry.downloadExpiresAt().isAfter(
+            clock.instant().plus(Duration.ofMinutes(5))
+          )
+        );
+
+        if (needsFreshLink) {
+          String baseText = entry.baseText() == null
+            ? entry.text()
+            : entry.baseText();
+
+          var section = downloadSections.create(order);
+          text = appendDownloadSection(baseText, section.text());
+
+          queue.refreshDownloadMessage(
+            entry.orderId(),
+            baseText,
+            text,
+            section.expiresAt()
+          );
+        }
+
+        message = new OrderConfirmationMessage(
+          entry.recipient(),
+          entry.subject(),
+          text
+        );
       }
+
       errorCode = "SMTP_SEND_FAILED";
       mail.send(entry.orderId(), message, pdf);
     } catch (RuntimeException exception) {
       boolean retry = entry.attempts() < RETRY_DELAYS.size();
-      var next = retry ? clock.instant().plus(RETRY_DELAYS.get(entry.attempts())) : clock.instant();
-      queue.recordFailure(entry.orderId(), retry, next, errorCode);
-      log.warn("Purchase document failed: orderId={}, code={}, retry={}", entry.orderId(), errorCode, retry);
+
+      var next = retry
+        ? clock.instant().plus(RETRY_DELAYS.get(entry.attempts()))
+        : clock.instant();
+
+      queue.recordFailure(
+        entry.orderId(),
+        retry,
+        next,
+        errorCode
+      );
+
+      log.warn(
+        "Purchase document failed: orderId={}, code={}, retry={}",
+        entry.orderId(),
+        errorCode,
+        retry
+      );
+
       return true;
     }
+
     queue.markSent(entry.orderId(), clock.instant());
     return true;
+  }
+
+  private static String appendDownloadSection(
+    String baseText,
+    String section
+  ) {
+    if (section == null || section.isBlank()) {
+      return baseText;
+    }
+
+    return baseText.stripTrailing()
+      + "\n\n"
+      + section.strip()
+      + "\n";
   }
 }

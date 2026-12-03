@@ -7,6 +7,7 @@ import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
 import pl.lilimi.order.domain.OrderItem;
+import pl.lilimi.CustomerMessagesTestSupport;
 
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +18,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OrderConfirmationMessageFactoryTest {
 
   private final OrderConfirmationMessageFactory factory =
-    new OrderConfirmationMessageFactory();
+    new OrderConfirmationMessageFactory(
+      CustomerMessagesTestSupport.createMessages(),
+      "Lilimi Studio"
+    );
 
   @Test
   void shouldCreatePolishDigitalOrderConfirmation() {
