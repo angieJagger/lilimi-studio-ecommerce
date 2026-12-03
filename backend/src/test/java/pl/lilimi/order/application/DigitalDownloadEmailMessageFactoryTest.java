@@ -1,7 +1,10 @@
 package pl.lilimi.order.application;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
+
+import pl.lilimi.shared.i18n.CustomerMessages;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
@@ -23,9 +26,7 @@ class DigitalDownloadEmailMessageFactoryTest {
     Instant.parse("2026-11-08T10:00:00Z");
 
   private final DigitalDownloadEmailMessageFactory factory =
-    new DigitalDownloadEmailMessageFactory(
-      "https://lilimistudio.com/"
-    );
+    createFactory("https://lilimistudio.com/");
 
   @Test
   void shouldCreatePolishMessageWithDownloadLink() {
@@ -96,9 +97,7 @@ class DigitalDownloadEmailMessageFactoryTest {
 
   @Test
   void shouldAllowLocalDevelopmentAddress() {
-    var localFactory = new DigitalDownloadEmailMessageFactory(
-      "http://localhost:4200"
-    );
+    var localFactory = createFactory("http://localhost:4200");
 
     var order = createOrder("pl");
 
@@ -123,7 +122,7 @@ class DigitalDownloadEmailMessageFactoryTest {
       assertThatIllegalArgumentException()
         .as("Address: %s", address)
         .isThrownBy(() ->
-          new DigitalDownloadEmailMessageFactory(address)
+          createFactory(address)
         );
     }
   }
@@ -147,6 +146,22 @@ class DigitalDownloadEmailMessageFactoryTest {
       order.getId(),
       RAW_TOKEN,
       EXPIRES_AT
+    );
+  }
+
+  private DigitalDownloadEmailMessageFactory createFactory(
+    String publicBaseUrl
+  ) {
+    var source = new ResourceBundleMessageSource();
+    source.setBasename("i18n/customer-messages");
+    source.setDefaultEncoding("UTF-8");
+    source.setFallbackToSystemLocale(false);
+
+    return new DigitalDownloadEmailMessageFactory(
+      publicBaseUrl,
+      new CustomerMessages(source),
+      "Lilimi Studio",
+      "contact@lilimistudio.com"
     );
   }
 }

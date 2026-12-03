@@ -171,17 +171,6 @@ public class StripeWebhookProcessor {
     }
 
     if (
-      attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
-        && order.getStatus() != OrderStatus.CANCELLED
-        && items.existsByOrder_IdAndKindAndDigitalPackageIdIsNotNull(
-        orderId,
-        "digital"
-      )
-    ) {
-      downloadEmails.enqueue(orderId);
-    }
-
-    if (
       order.getStatus() == OrderStatus.CANCELLED
         && attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
     ) {

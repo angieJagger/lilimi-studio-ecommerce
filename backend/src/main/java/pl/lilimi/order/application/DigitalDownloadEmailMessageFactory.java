@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import pl.lilimi.order.domain.Order;
+import pl.lilimi.shared.i18n.CustomerMessages;
 
 import java.net.URI;
 import java.time.ZoneOffset;
@@ -18,15 +19,58 @@ public class DigitalDownloadEmailMessageFactory {
       .withZone(ZoneOffset.UTC);
 
   private final String publicBaseUrl;
+  private final CustomerMessages messages;
+  private final String shopName;
+  private final String contactEmail;
 
   public DigitalDownloadEmailMessageFactory(
     @Value("${lilimi.public-base-url:https://lilimistudio.com}")
-    String publicBaseUrl
+    String publicBaseUrl,
+    CustomerMessages messages,
+    @Value("${lilimi.shop.name:Lilimi Studio}")
+    String shopName,
+    @Value("${lilimi.shop.contact-email:contact@lilimistudio.com}")
+    String contactEmail
   ) {
     this.publicBaseUrl = validateBaseUrl(publicBaseUrl);
+    this.messages = messages;
+    this.shopName = shopName;
+    this.contactEmail = contactEmail;
   }
 
   public DigitalDownloadEmailMessage create(
+    Order order,
+    IssuedDigitalDownloadToken issued
+  ) {
+    String section = createDownloadSection(order, issued);
+    String language = order.getLanguage();
+
+    String subject = messages.text(
+      language,
+      "mail.downloads.subject",
+      shopName
+    );
+
+    String text = messages.text(
+      language,
+      "mail.downloads.paymentConfirmed",
+      order.getId().toString()
+    ) + "\n\n"
+      + section
+      + "\n\n"
+      + messages.text(language, "mail.contact", contactEmail)
+      + "\n\n"
+      + shopName
+      + "\n";
+
+    return new DigitalDownloadEmailMessage(
+      order.getContact().getEmail(),
+      subject,
+      text
+    );
+  }
+
+  public String createDownloadSection(
     Order order,
     IssuedDigitalDownloadToken issued
   ) {
@@ -39,71 +83,34 @@ public class DigitalDownloadEmailMessageFactory {
       );
     }
 
-    if (!issued.rawToken().matches("[A-Za-z0-9_-]{43}")) {
+    if (issued.rawToken() == null
+      || !issued.rawToken().matches("[A-Za-z0-9_-]{43}")) {
       throw new IllegalArgumentException(
         "Invalid digital download token"
       );
     }
 
-    boolean polish = "pl".equals(order.getLanguage());
-    String language = polish ? "pl" : "en";
+    String language = "pl".equals(order.getLanguage())
+      ? "pl"
+      : "en";
 
     String link = publicBaseUrl
-      + "/"
-      + language
+      + "/" + language
       + "/downloads#token="
       + issued.rawToken();
 
     String expiresAt = EXPIRY_FORMAT.format(issued.expiresAt());
 
-    String subject = polish
-      ? "Lilimi Studio — pliki do pobrania"
-      : "Lilimi Studio — your downloads";
-
-    String text = polish
-      ? """
-        Płatność za zamówienie %s została potwierdzona.
-
-        Zakupione pliki cyfrowe są dostępne pod linkiem:
-        %s
-
-        Link jest ważny do: %s.
-        Do tego czasu można pobierać pliki wielokrotnie.
-
-        Link umożliwia dostęp do zakupionych plików.
-        Nie udostępniaj go innym osobom.
-
-        Jeśli zamówienie złożono po zalogowaniu, pliki są również
-        dostępne w szczegółach zamówienia na koncie Lilimi Studio.
-
-        Kontakt: contact@lilimistudio.com
-
-        Lilimi Studio
-        """.formatted(order.getId(), link, expiresAt)
-      : """
-        Payment for order %s has been confirmed.
-
-        Your purchased digital files are available here:
-        %s
-
-        This link is valid until: %s.
-        You can download the files multiple times before it expires.
-
-        This link grants access to your purchased files.
-        Please do not share it with others.
-
-        If you placed the order while signed in, the files are also
-        available in the order details in your Lilimi Studio account.
-
-        Contact: contact@lilimistudio.com
-
-        Lilimi Studio
-        """.formatted(order.getId(), link, expiresAt);
-
-    return new DigitalDownloadEmailMessage(
-      order.getContact().getEmail(),
-      subject,
-      text
+    return String.join(
+      "\n\n",
+      messages.text(language, "mail.downloads.heading"),
+      messages.text(language, "mail.downloads.intro")
+        + "\n" + link,
+      messages.text(language, "mail.downloads.expiry", expiresAt)
+        + "\n"
+        + messages.text(language, "mail.downloads.reusable"),
+      messages.text(language, "mail.downloads.private"),
+      messages.text(language, "mail.downloads.account")
     );
   }
 

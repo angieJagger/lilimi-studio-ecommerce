@@ -160,6 +160,11 @@ class StripeWebhookProcessorIntegrationTest {
       );
 
       jdbc.update(
+        "DELETE FROM digital_download_tokens WHERE order_id = ?",
+        orderId
+      );
+
+      jdbc.update(
         "DELETE FROM order_items WHERE order_id = ?",
         orderId
       );
@@ -478,50 +483,72 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(savedAttempt().getStatus()).isEqualTo(PaymentAttemptStatus.SUCCEEDED);
     assertThat(jdbc.queryForObject(
       "SELECT count(*) FROM digital_download_emails WHERE order_id = ?", Long.class, orderId
-    )).isEqualTo(1L);
+    )).isZero();
   }
 
   @Test
-  void shouldQueueDownloadEmailOnceForRepeatedPaymentEvent()
+  void shouldSendDownloadLinkAndPdfTogetherWithoutSeparateEmail()
     throws Exception {
 
     addDigitalItemWithPackage();
 
-    var event = event(
+    var paid = event(
       "checkout.session.completed",
       "complete",
       "paid",
       2900,
-      "pi_test_download_email"
+      "pi_test_combined_purchase_email"
     );
 
-    processor.process(event);
-    processor.process(event);
+    processor.process(paid);
+    processor.process(paid);
 
-    Long count = jdbc.queryForObject(
-      """
-      SELECT COUNT(*)
+    assertThat(jdbc.queryForObject("""
+      SELECT count(*)
       FROM digital_download_emails
       WHERE order_id = ?
       """,
       Long.class,
       orderId
+    )).isZero();
+
+    completePaymentMethodLookup();
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+
+    var message = ArgumentCaptor.forClass(
+      pl.lilimi.order.application.OrderConfirmationMessage.class
+    );
+    var pdf = ArgumentCaptor.forClass(byte[].class);
+
+    Mockito.verify(purchaseMail, Mockito.times(1)).send(
+      ArgumentMatchers.eq(orderId),
+      message.capture(),
+      pdf.capture()
     );
 
-    String status = jdbc.queryForObject(
-      """
-      SELECT status
+    assertThat(message.getValue().recipient())
+      .isEqualTo("customer@example.com");
+
+    assertThat(message.getValue().text()).contains(
+      "YOUR DOWNLOADS",
+      "/en/downloads#token=",
+      "This link is valid until:",
+      "Payment method: Card"
+    );
+
+    assertThat(pdf.getValue())
+      .startsWith("%PDF".getBytes(StandardCharsets.US_ASCII));
+
+    assertThat(jdbc.queryForObject("""
+      SELECT count(*)
       FROM digital_download_emails
       WHERE order_id = ?
       """,
-      String.class,
+      Long.class,
       orderId
-    );
-
-    assertThat(savedAttempt().getStatus())
-      .isEqualTo(PaymentAttemptStatus.SUCCEEDED);
-    assertThat(count).isEqualTo(1L);
-    assertThat(status).isEqualTo("pending");
+    )).isZero();
   }
 
   @Test
@@ -645,6 +672,30 @@ class StripeWebhookProcessorIntegrationTest {
       ArgumentMatchers.eq(orderId), ArgumentMatchers.any(), captured.capture());
     assertThat(captured.getAllValues().get(0)).isEqualTo(pdf);
     assertThat(captured.getAllValues().get(1)).isEqualTo(pdf);
+    var messages = ArgumentCaptor.forClass(
+      pl.lilimi.order.application.OrderConfirmationMessage.class
+    );
+
+    Mockito.verify(purchaseMail, Mockito.times(2)).send(
+      ArgumentMatchers.eq(orderId),
+      messages.capture(),
+      ArgumentMatchers.any(byte[].class)
+    );
+
+    assertThat(messages.getAllValues().get(0).text())
+      .contains("/en/downloads#token=");
+
+    assertThat(messages.getAllValues().get(1))
+      .isEqualTo(messages.getAllValues().get(0));
+
+    assertThat(jdbc.queryForObject("""
+    SELECT count(*)
+    FROM digital_download_tokens
+    WHERE order_id = ?
+    """,
+      Long.class,
+      orderId
+    )).isEqualTo(1L);
     assertThat(jdbc.queryForObject("SELECT status FROM purchase_documents WHERE order_id = ?", String.class, orderId))
       .isEqualTo("sent");
   }
@@ -693,6 +744,123 @@ class StripeWebhookProcessorIntegrationTest {
     }
     Mockito.verify(purchaseMail).send(ArgumentMatchers.eq(orderId),
       ArgumentMatchers.any(), ArgumentMatchers.any());
+  }
+
+  @Test
+  void shouldRenewStaleDownloadLinkWithoutChangingPdfSnapshot()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_pdf_link_renewal"
+    ));
+
+    completePaymentMethodLookup();
+
+    Mockito.doThrow(new MailSendException("offline"))
+      .doNothing()
+      .when(purchaseMail)
+      .send(
+        ArgumentMatchers.any(),
+        ArgumentMatchers.any(),
+        ArgumentMatchers.any()
+      );
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+
+    var originalPdf = jdbc.queryForObject(
+      "SELECT pdf FROM purchase_documents WHERE order_id = ?",
+      byte[].class,
+      orderId
+    );
+
+    var originalText = jdbc.queryForObject(
+      "SELECT document_text FROM purchase_documents WHERE order_id = ?",
+      String.class,
+      orderId
+    );
+
+    // Simulate a saved message whose download link needs renewal.
+    jdbc.update("""
+      UPDATE purchase_documents
+      SET download_expires_at =
+            CURRENT_TIMESTAMP - INTERVAL '1 minute',
+          next_attempt_at =
+            CURRENT_TIMESTAMP - INTERVAL '1 minute'
+      WHERE order_id = ?
+      """,
+      orderId
+    );
+
+    jdbc.update("""
+      UPDATE order_items
+      SET product_name = 'Later product change'
+      WHERE order_id = ?
+      """,
+      orderId
+    );
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+
+    var messages = ArgumentCaptor.forClass(
+      pl.lilimi.order.application.OrderConfirmationMessage.class
+    );
+    var attachments = ArgumentCaptor.forClass(byte[].class);
+
+    Mockito.verify(purchaseMail, Mockito.times(2)).send(
+      ArgumentMatchers.eq(orderId),
+      messages.capture(),
+      attachments.capture()
+    );
+
+    assertThat(attachments.getAllValues().get(0))
+      .isEqualTo(originalPdf);
+    assertThat(attachments.getAllValues().get(1))
+      .isEqualTo(originalPdf);
+
+    String renewedText = messages.getAllValues().get(1).text();
+
+    assertThat(renewedText)
+      .isNotEqualTo(originalText)
+      .contains("Leśny smok", "/en/downloads#token=")
+      .doesNotContain("Later product change");
+
+    var linkPattern = java.util.regex.Pattern.compile(
+      "/en/downloads#token=[A-Za-z0-9_-]{43}"
+    );
+
+    var originalLink = linkPattern.matcher(originalText);
+    var renewedLink = linkPattern.matcher(renewedText);
+
+    assertThat(originalLink.find()).isTrue();
+    assertThat(renewedLink.find()).isTrue();
+    assertThat(renewedLink.group())
+      .isNotEqualTo(originalLink.group());
+    assertThat(renewedLink.find()).isFalse();
+
+    assertThat(jdbc.queryForObject("""
+      SELECT count(*)
+      FROM digital_download_tokens
+      WHERE order_id = ?
+      """,
+      Long.class,
+      orderId
+    )).isEqualTo(2L);
+
+    assertThat(jdbc.queryForObject("""
+      SELECT status
+      FROM purchase_documents
+      WHERE order_id = ?
+      """,
+      String.class,
+      orderId
+    )).isEqualTo("sent");
   }
 
   private long documentCount() {
