@@ -11,9 +11,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import pl.lilimi.order.domain.OrderStatus;
 import pl.lilimi.order.persistence.OrderRepository;
-import pl.lilimi.order.persistence.PurchaseDocumentRepository;
 import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.domain.PaymentAttemptStatus;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
@@ -47,15 +45,13 @@ public class PaymentMethodLookupWorker {
   private final TransactionTemplate transaction;
 
   private final OrderRepository orders;
-  private final PurchaseDocumentRepository purchaseDocuments;
 
   public PaymentMethodLookupWorker(
     PaymentAttemptRepository attempts,
     StripePaymentMethodGateway gateway,
     Clock clock,
     PlatformTransactionManager transactionManager,
-    OrderRepository orders,
-    PurchaseDocumentRepository purchaseDocuments
+    OrderRepository orders
   ) {
     this.attempts = attempts;
     this.gateway = gateway;
@@ -66,7 +62,6 @@ public class PaymentMethodLookupWorker {
       TransactionDefinition.PROPAGATION_REQUIRES_NEW
     );
     this.orders = orders;
-    this.purchaseDocuments = purchaseDocuments;
   }
 
   private void process(PaymentAttempt snapshot) {
@@ -82,7 +77,7 @@ public class PaymentMethodLookupWorker {
 
     transaction.executeWithoutResult(status -> {
       // Lock order matches the webhook: order first, payment second.
-      var order = orders.findByIdForUpdate(snapshot.getOrderId())
+      orders.findByIdForUpdate(snapshot.getOrderId())
         .orElseThrow();
 
       var current = attempts.findByIdForUpdate(snapshot.getId())
@@ -94,20 +89,12 @@ public class PaymentMethodLookupWorker {
 
       current.recordPaymentMethodType(method);
       attempts.saveAndFlush(current);
-
-      if (order.getStatus() != OrderStatus.CANCELLED) {
-        purchaseDocuments.enqueue(
-          current.getOrderId(),
-          current.getPaidAt(),
-          !current.isLivemode()
-        );
-      }
     });
   }
 
   private void recordFailure(PaymentAttempt snapshot) {
     transaction.executeWithoutResult(status -> {
-      var order = orders.findByIdForUpdate(snapshot.getOrderId())
+      orders.findByIdForUpdate(snapshot.getOrderId())
         .orElseThrow();
 
       var current = attempts.findByIdForUpdate(snapshot.getId())
@@ -127,14 +114,6 @@ public class PaymentMethodLookupWorker {
 
       boolean exhausted =
         current.getPaymentMethodLookupAttempts() >= RETRY_DELAYS.size();
-
-      if (exhausted && order.getStatus() != OrderStatus.CANCELLED) {
-        purchaseDocuments.enqueue(
-          current.getOrderId(),
-          current.getPaidAt(),
-          !current.isLivemode()
-        );
-      }
 
       log.warn(
         "Payment method lookup failed: attemptId={}, failures={}, exhausted={}",

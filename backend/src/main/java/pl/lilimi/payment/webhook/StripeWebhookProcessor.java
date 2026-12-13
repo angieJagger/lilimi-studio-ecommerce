@@ -167,6 +167,12 @@ public class StripeWebhookProcessor {
       attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
         && order.getStatus() != OrderStatus.CANCELLED
     ) {
+      purchaseDocuments.enqueue(
+        orderId,
+        attempt.getPaidAt(),
+        !attempt.isLivemode()
+      );
+
       adminNotifications.enqueuePaidOrder(orderId);
     }
 
