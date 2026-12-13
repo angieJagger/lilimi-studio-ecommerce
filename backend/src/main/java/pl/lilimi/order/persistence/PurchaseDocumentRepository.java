@@ -43,6 +43,10 @@ public class PurchaseDocumentRepository {
         FROM purchase_documents
         WHERE status = 'pending'
           AND next_attempt_at <= ?
+          AND (
+            delivery_claim_until IS NULL
+            OR delivery_claim_until <= ?
+          )
         ORDER BY next_attempt_at, created_at, order_id
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -65,6 +69,7 @@ public class PurchaseDocumentRepository {
           java.time.OffsetDateTime.class
         ).toInstant()
       ),
+      Timestamp.from(now),
       Timestamp.from(now)
     );
 
@@ -146,46 +151,156 @@ public class PurchaseDocumentRepository {
     ));
   }
 
-  public void markSent(UUID orderId, Instant sentAt) {
+  public boolean lockDeliveryClaim(
+    UUID orderId,
+    UUID claimId,
+    Instant now
+  ) {
+    Objects.requireNonNull(claimId, "Delivery claim ID is required");
+    Objects.requireNonNull(now, "Current time is required");
+
+    var matches = jdbcTemplate.query("""
+        SELECT order_id
+        FROM purchase_documents
+        WHERE order_id = ?
+          AND status = 'pending'
+          AND delivery_claim_id = ?
+          AND delivery_claim_until > ?
+        FOR UPDATE
+        """,
+      (resultSet, rowNumber) ->
+        resultSet.getObject("order_id", UUID.class),
+      orderId,
+      claimId,
+      Timestamp.from(now)
+    );
+
+    return !matches.isEmpty();
+  }
+
+  public void claimDelivery(
+    UUID orderId,
+    UUID claimId,
+    Instant now,
+    Instant claimUntil
+  ) {
+    Objects.requireNonNull(claimId, "Delivery claim ID is required");
+    Objects.requireNonNull(now, "Current time is required");
+    Objects.requireNonNull(claimUntil, "Delivery claim expiry is required");
+
+    if (!claimUntil.isAfter(now)) {
+      throw new IllegalArgumentException(
+        "Delivery claim expiry must be in the future"
+      );
+    }
+
+    requireUpdated(jdbcTemplate.update("""
+        UPDATE purchase_documents
+        SET delivery_claim_id = ?,
+            delivery_claim_until = ?
+        WHERE order_id = ?
+          AND status = 'pending'
+          AND (
+            delivery_claim_until IS NULL
+            OR delivery_claim_until <= ?
+          )
+        """,
+      claimId,
+      Timestamp.from(claimUntil),
+      orderId,
+      Timestamp.from(now)
+    ));
+  }
+
+  public void renewDeliveryClaim(
+    UUID orderId,
+    UUID claimId,
+    Instant now,
+    Instant claimUntil
+  ) {
+    Objects.requireNonNull(claimId, "Delivery claim ID is required");
+    Objects.requireNonNull(now, "Current time is required");
+    Objects.requireNonNull(claimUntil, "Delivery claim expiry is required");
+
+    if (!claimUntil.isAfter(now)) {
+      throw new IllegalArgumentException(
+        "Delivery claim expiry must be in the future"
+      );
+    }
+
+    requireUpdated(jdbcTemplate.update("""
+        UPDATE purchase_documents
+        SET delivery_claim_until = ?
+        WHERE order_id = ?
+          AND status = 'pending'
+          AND delivery_claim_id = ?
+        """,
+      Timestamp.from(claimUntil),
+      orderId,
+      claimId
+    ));
+  }
+
+  public boolean markDeliverySent(
+    UUID orderId,
+    UUID claimId,
+    Instant sentAt
+  ) {
+    Objects.requireNonNull(claimId, "Delivery claim ID is required");
+    Objects.requireNonNull(sentAt, "Delivery timestamp is required");
+
     int updated = jdbcTemplate.update("""
         UPDATE purchase_documents
         SET status = 'sent',
             attempts = attempts + 1,
             sent_at = ?,
-            last_error_code = NULL
+            last_error_code = NULL,
+            delivery_claim_id = NULL,
+            delivery_claim_until = NULL
         WHERE order_id = ?
           AND status = 'pending'
+          AND delivery_claim_id = ?
         """,
       Timestamp.from(sentAt),
-      orderId
+      orderId,
+      claimId
     );
 
-    requireUpdated(updated);
+    return updated == 1;
   }
 
-  public void recordFailure(
+  public boolean recordDeliveryFailure(
     UUID orderId,
+    UUID claimId,
     boolean retry,
     Instant nextAttemptAt,
     String errorCode
   ) {
+    Objects.requireNonNull(claimId, "Delivery claim ID is required");
+    Objects.requireNonNull(nextAttemptAt, "Next attempt time is required");
+    Objects.requireNonNull(errorCode, "Delivery error code is required");
+
     int updated = jdbcTemplate.update("""
         UPDATE purchase_documents
         SET status = ?,
             attempts = attempts + 1,
             next_attempt_at = ?,
             sent_at = NULL,
-            last_error_code = ?
+            last_error_code = ?,
+            delivery_claim_id = NULL,
+            delivery_claim_until = NULL
         WHERE order_id = ?
           AND status = 'pending'
+          AND delivery_claim_id = ?
         """,
       retry ? "pending" : "failed",
       Timestamp.from(nextAttemptAt),
       errorCode,
-      orderId
+      orderId,
+      claimId
     );
 
-    requireUpdated(updated);
+    return updated == 1;
   }
 
   private static void requireUpdated(int updated) {

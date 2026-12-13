@@ -1,4 +1,8 @@
 {
+  "shopMode": {
+    "title": "Wersja demonstracyjna",
+    "notice": "Wersja demonstracyjna. Zamówienia służą wyłącznie testom i nie będą realizowane. Prawdziwe pieniądze nie są pobierane; w płatnościach używaj wyłącznie danych testowych."
+  },
   "customerRegister": {
     "title": "Utwórz konto",
     "description": "Zarejestruj konto klienta Lilimi Studio.",
@@ -963,11 +967,10 @@
       "phone": "Telefon (opcjonalnie)"
     },
     "order": {
-      "submit": "Złóż zamówienie testowe",
+      "submit": "Złóż zamówienie",
       "submitting": "Zapisywanie zamówienia…",
-      "demoNotice": "Wersja demonstracyjna — zamówienie testowe, bez płatności i realizacji.",
-      "successTitle": "Zamówienie testowe zapisane",
-      "successDescription": "Zamówienie zostało zapisane w wersji demonstracyjnej. Nie wymaga płatności i nie będzie realizowane.",
+      "successTitle": "Zamówienie zapisane",
+      "successDescription": "Zamówienie zostało zapisane. Status płatności sprawdzisz w podsumowaniu.",
       "reference": "Numer zamówienia"
     },
     "orderErrors": {
@@ -1022,8 +1025,7 @@
   },
   "checkoutPayment": {
     "orderCreated": "Zamówienie zostało zapisane. Płatność nie została jeszcze potwierdzona.",
-    "sandboxNotice": "Płatność testowa Stripe — użyj wyłącznie danych testowych. Prawdziwe pieniądze nie zostaną pobrane.",
-    "pay": "Przejdź do płatności testowej",
+    "pay": "Przejdź do płatności",
     "starting": "Przygotowujemy płatność…",
     "error": "Nie udało się otworzyć płatności. Spróbuj ponownie. Twoje zamówienie zostało zachowane.",
     "connectionError": "Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.",
@@ -1036,7 +1038,7 @@
     "title": "Status płatności",
     "checking": "Sprawdzamy status płatności…",
     "pending": "Płatność nie została jeszcze potwierdzona. Potwierdzenie może dotrzeć z opóźnieniem.",
-    "succeeded": "Płatność testowa została potwierdzona. Prawdziwe pieniądze nie zostały pobrane.",
+    "succeeded": "Płatność została potwierdzona.",
     "failed": "Ta próba płatności zakończyła się niepowodzeniem.",
     "expired": "Sesja tej płatności wygasła.",
     "cancelled": "Wrócono ze strony Stripe bez zakończenia procesu. Sam powrót nie anuluje zamówienia ani sesji płatności.",
@@ -1050,9 +1052,8 @@
   },
   "orderPayment": {
     "title": "Płatność",
-    "resume": "Dokończ płatność testową",
+    "resume": "Dokończ płatność",
     "resuming": "Przygotowujemy płatność…",
-    "sandboxNotice": "Tryb testowy Stripe. Prawdziwe pieniądze nie zostaną pobrane.",
     "error": "Nie udało się otworzyć płatności. Spróbuj ponownie. Nie składaj nowego zamówienia.",
     "connectionError": "Nie udało się połączyć z serwerem. Spróbuj ponownie dla tego samego zamówienia.",
     "sessionClosed": "Poprzednia próba zakończyła się lub wygasła. Kliknij ponownie, aby rozpocząć nową płatność dla tego zamówienia.",

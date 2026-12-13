@@ -556,7 +556,7 @@ describe('Checkout', () => {
 
     const paymentButton = element.querySelector<HTMLButtonElement>('.checkout__actions button');
 
-    expect(paymentButton?.textContent).toContain('Przejdź do płatności testowej');
+    expect(paymentButton?.textContent).toContain('Przejdź do płatności');
     expect(paymentButton?.disabled).toBe(false);
     expect(paymentButton?.getAttribute('aria-busy')).toBe('false');
 

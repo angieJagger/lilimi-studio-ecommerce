@@ -36,10 +36,6 @@
           </div>
         </dl>
 
-        @if (order.paymentsEnabled) {
-          <p>{{ 'checkoutPayment.sandboxNotice' | transloco }}</p>
-        }
-
         @if (paymentErrorKey(); as errorKey) {
           <p role="alert">{{ errorKey | transloco }}</p>
         }
@@ -389,8 +385,6 @@
           }
 
           @if (checkoutStep() === 'review') {
-            <p>{{ 'checkout.order.demoNotice' | transloco }}</p>
-
             @if (orderStockLimit(); as limit) {
               <p role="alert">{{ limit.productName }} — {{ (limit.max === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit') | transloco: { max: limit.max } }}</p>
             } @else if (orderErrorKey(); as errorKey) {

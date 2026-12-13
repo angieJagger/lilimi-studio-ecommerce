@@ -3,6 +3,17 @@ package pl.lilimi.payment.webhook;
 import pl.lilimi.order.application.PurchaseDocumentProcessor;
 import pl.lilimi.order.application.PurchaseDocumentMailService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import pl.lilimi.order.application.OrderConfirmationMessage;
+import pl.lilimi.order.application.PurchaseDocumentClaimService;
+import pl.lilimi.order.application.PurchaseDocumentDeliveryResultService;
+import pl.lilimi.order.persistence.PurchaseDocumentRepository;
+import pl.lilimi.payment.stripe.PaymentMethodLookupWorker;
+import pl.lilimi.payment.stripe.StripePaymentMethodGateway;
 import org.springframework.mail.MailSendException;
 import org.mockito.Mockito;
 import org.mockito.ArgumentMatchers;
@@ -45,6 +56,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -63,8 +75,14 @@ class StripeWebhookProcessorIntegrationTest {
   @Autowired
   private PurchaseDocumentProcessor purchaseProcessor;
 
+  @Autowired
+  private PurchaseDocumentClaimService purchaseClaims;
+
   @MockitoBean
   private PurchaseDocumentMailService purchaseMail;
+
+  @MockitoSpyBean
+  private PurchaseDocumentDeliveryResultService purchaseDeliveryResults;
 
   private static final String SECRET =
     "whsec_processor_integration_test";
@@ -91,15 +109,13 @@ class StripeWebhookProcessorIntegrationTest {
   private OrderStockReservationService stockReservations;
 
   @Autowired
-  private org.springframework.transaction.PlatformTransactionManager
-    transactionManager;
+  private PlatformTransactionManager transactionManager;
 
   @Autowired
-  private java.time.Clock clock;
+  private Clock clock;
 
   @Autowired
-  private pl.lilimi.order.persistence.PurchaseDocumentRepository
-    purchaseDocuments;
+  private PurchaseDocumentRepository purchaseDocuments;
 
   private final List<String> eventIds = new ArrayList<>();
 
@@ -518,7 +534,7 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(purchaseProcessor.processNext()).isFalse();
 
     var message = ArgumentCaptor.forClass(
-      pl.lilimi.order.application.OrderConfirmationMessage.class
+      OrderConfirmationMessage.class
     );
     var pdf = ArgumentCaptor.forClass(byte[].class);
 
@@ -673,7 +689,7 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(captured.getAllValues().get(0)).isEqualTo(pdf);
     assertThat(captured.getAllValues().get(1)).isEqualTo(pdf);
     var messages = ArgumentCaptor.forClass(
-      pl.lilimi.order.application.OrderConfirmationMessage.class
+      OrderConfirmationMessage.class
     );
 
     Mockito.verify(purchaseMail, Mockito.times(2)).send(
@@ -713,6 +729,185 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(purchaseProcessor.processNext()).isFalse();
     assertThat(jdbc.queryForObject("SELECT status FROM purchase_documents WHERE order_id = ?", String.class, orderId))
       .isEqualTo("failed");
+  }
+
+  @Test
+  void shouldCommitDocumentAndDownloadTokenBeforeSendingMail()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_pdf_committed_before_mail"
+    ));
+
+    completePaymentMethodLookup();
+
+    Mockito.doAnswer(invocation -> {
+      assertThat(
+        TransactionSynchronizationManager.isActualTransactionActive()
+      ).isFalse();
+
+      byte[] attachment = invocation.getArgument(2);
+
+      var verification =
+        new TransactionTemplate(
+          transactionManager
+        );
+
+      verification.setPropagationBehavior(
+        TransactionDefinition.PROPAGATION_REQUIRES_NEW
+      );
+      verification.setReadOnly(true);
+
+      verification.executeWithoutResult(status -> {
+        var savedPdf = jdbc.queryForObject(
+          "SELECT pdf FROM purchase_documents WHERE order_id = ?",
+          byte[].class,
+          orderId
+        );
+
+        assertThat(savedPdf).isEqualTo(attachment);
+
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*)
+            FROM digital_download_tokens
+            WHERE order_id = ?
+            """,
+          Long.class,
+          orderId
+        )).isEqualTo(1L);
+
+        assertThat(jdbc.queryForObject("""
+            SELECT delivery_claim_id
+            FROM purchase_documents
+            WHERE order_id = ?
+            """,
+          UUID.class,
+          orderId
+        )).isNotNull();
+
+        assertThat(jdbc.queryForObject("""
+            SELECT status
+            FROM purchase_documents
+            WHERE order_id = ?
+            """,
+          String.class,
+          orderId
+        )).isEqualTo("pending");
+      });
+
+      return null;
+    }).when(purchaseMail).send(
+      ArgumentMatchers.eq(orderId),
+      ArgumentMatchers.any(),
+      ArgumentMatchers.any(byte[].class)
+    );
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+
+    Mockito.verify(purchaseMail, Mockito.times(1)).send(
+      ArgumentMatchers.eq(orderId),
+      ArgumentMatchers.any(),
+      ArgumentMatchers.any(byte[].class)
+    );
+
+    assertThat(jdbc.queryForObject(
+      "SELECT status FROM purchase_documents WHERE order_id = ?",
+      String.class,
+      orderId
+    )).isEqualTo("sent");
+  }
+
+  @Test
+  void shouldReclaimExpiredDeliveryAndRejectStaleWorkerResults()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_pdf_claim_recovery"
+    ));
+
+    completePaymentMethodLookup();
+
+    var firstClaim = purchaseClaims.claimNext().orElseThrow();
+
+    assertThat(purchaseClaims.claimNext()).isEmpty();
+
+    jdbc.update("""
+        UPDATE purchase_documents
+        SET delivery_claim_until =
+          CURRENT_TIMESTAMP - INTERVAL '1 minute'
+        WHERE order_id = ?
+        """,
+      orderId
+    );
+
+    var secondClaim = purchaseClaims.claimNext().orElseThrow();
+
+    assertThat(secondClaim.entry().orderId()).isEqualTo(orderId);
+    assertThat(secondClaim.claimId())
+      .isNotEqualTo(firstClaim.claimId());
+
+    var transaction =
+      new TransactionTemplate(
+        transactionManager
+      );
+
+    transaction.executeWithoutResult(status -> {
+      assertThat(purchaseDocuments.markDeliverySent(
+        orderId,
+        firstClaim.claimId(),
+        clock.instant()
+      )).isFalse();
+
+      assertThat(purchaseDocuments.recordDeliveryFailure(
+        orderId,
+        firstClaim.claimId(),
+        false,
+        clock.instant(),
+        "SMTP_SEND_FAILED"
+      )).isFalse();
+    });
+
+    assertThat(jdbc.queryForObject("""
+        SELECT delivery_claim_id
+        FROM purchase_documents
+        WHERE order_id = ?
+        """,
+      UUID.class,
+      orderId
+    )).isEqualTo(secondClaim.claimId());
+
+    assertThat(jdbc.queryForObject("""
+        SELECT status
+        FROM purchase_documents
+        WHERE order_id = ?
+        """,
+      String.class,
+      orderId
+    )).isEqualTo("pending");
+
+    assertThat(jdbc.queryForObject("""
+        SELECT attempts
+        FROM purchase_documents
+        WHERE order_id = ?
+        """,
+      Integer.class,
+      orderId
+    )).isZero();
+
+    Mockito.verifyNoInteractions(purchaseMail);
   }
 
   @Test
@@ -809,7 +1004,7 @@ class StripeWebhookProcessorIntegrationTest {
     assertThat(purchaseProcessor.processNext()).isFalse();
 
     var messages = ArgumentCaptor.forClass(
-      pl.lilimi.order.application.OrderConfirmationMessage.class
+      OrderConfirmationMessage.class
     );
     var attachments = ArgumentCaptor.forClass(byte[].class);
 
@@ -858,6 +1053,109 @@ class StripeWebhookProcessorIntegrationTest {
       FROM purchase_documents
       WHERE order_id = ?
       """,
+      String.class,
+      orderId
+    )).isEqualTo("sent");
+  }
+
+  @Test
+  void shouldKeepCommittedDownloadAfterDeliveryResultFailure()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_pdf_delivery_result_failure"
+    ));
+
+    completePaymentMethodLookup();
+
+    Mockito.doThrow(
+        new IllegalStateException("Simulated result persistence failure")
+      )
+      .doCallRealMethod()
+      .when(purchaseDeliveryResults)
+      .markSent(
+        ArgumentMatchers.eq(orderId),
+        ArgumentMatchers.any(UUID.class)
+      );
+
+    assertThatThrownBy(() -> purchaseProcessor.processNext())
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("Simulated result persistence failure");
+
+    var savedPdf = jdbc.queryForObject(
+      "SELECT pdf FROM purchase_documents WHERE order_id = ?",
+      byte[].class,
+      orderId
+    );
+
+    assertThat(savedPdf).isNotNull();
+
+    assertThat(jdbc.queryForObject("""
+        SELECT count(*)
+        FROM digital_download_tokens
+        WHERE order_id = ?
+        """,
+      Long.class,
+      orderId
+    )).isEqualTo(1L);
+
+    assertThat(jdbc.queryForObject(
+      "SELECT status FROM purchase_documents WHERE order_id = ?",
+      String.class,
+      orderId
+    )).isEqualTo("pending");
+
+    assertThat(purchaseProcessor.processNext()).isFalse();
+
+    jdbc.update("""
+        UPDATE purchase_documents
+        SET delivery_claim_until =
+          CURRENT_TIMESTAMP - INTERVAL '1 minute'
+        WHERE order_id = ?
+        """,
+      orderId
+    );
+
+    assertThat(purchaseProcessor.processNext()).isTrue();
+    assertThat(purchaseProcessor.processNext()).isFalse();
+
+    var capturedMessages = ArgumentCaptor.forClass(
+      OrderConfirmationMessage.class
+    );
+    var capturedPdfs = ArgumentCaptor.forClass(byte[].class);
+
+    Mockito.verify(purchaseMail, Mockito.times(2)).send(
+      ArgumentMatchers.eq(orderId),
+      capturedMessages.capture(),
+      capturedPdfs.capture()
+    );
+
+    assertThat(capturedMessages.getAllValues().get(1))
+      .isEqualTo(capturedMessages.getAllValues().get(0));
+
+    assertThat(capturedPdfs.getAllValues().get(0))
+      .isEqualTo(savedPdf);
+
+    assertThat(capturedPdfs.getAllValues().get(1))
+      .isEqualTo(savedPdf);
+
+    assertThat(jdbc.queryForObject("""
+        SELECT count(*)
+        FROM digital_download_tokens
+        WHERE order_id = ?
+        """,
+      Long.class,
+      orderId
+    )).isEqualTo(1L);
+
+    assertThat(jdbc.queryForObject(
+      "SELECT status FROM purchase_documents WHERE order_id = ?",
       String.class,
       orderId
     )).isEqualTo("sent");
@@ -996,14 +1294,14 @@ class StripeWebhookProcessorIntegrationTest {
 
   private void completePaymentMethodLookup() throws Exception {
     var gateway = Mockito.mock(
-      pl.lilimi.payment.stripe.StripePaymentMethodGateway.class
+      StripePaymentMethodGateway.class
     );
 
     Mockito.when(gateway.fetch(ArgumentMatchers.any()))
       .thenReturn("card");
 
     var worker =
-      new pl.lilimi.payment.stripe.PaymentMethodLookupWorker(
+      new PaymentMethodLookupWorker(
         attempts,
         gateway,
         clock,

@@ -35,6 +35,15 @@ class SecurityConfigTest {
   private MockMvc mockMvc;
 
   @Test
+  void shouldExposePublicShopModeWithoutLogin() throws Exception {
+    mockMvc.perform(get("/api/shop/configuration"))
+      .andExpect(status().isOk())
+      .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+        .header().string("Cache-Control", "no-store"))
+      .andExpect(content().json("{\"demo\":true}"));
+  }
+
+  @Test
   void shouldAllowPublicCatalogWithoutLogin() throws Exception {
     mockMvc.perform(get("/api/products"))
       .andExpect(status().isOk());

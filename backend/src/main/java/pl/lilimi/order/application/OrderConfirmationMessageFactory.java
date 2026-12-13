@@ -70,12 +70,6 @@ public class OrderConfirmationMessageFactory {
     appendOrderDetails(text, order, items, polish);
 
     text.append("\n")
-      .append(messages.text(
-        language,
-        "mail.order.received.demo",
-        shopName
-      ))
-      .append("\n\n")
       .append(shopName)
       .append("\n");
 
