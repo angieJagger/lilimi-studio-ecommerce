@@ -1,4 +1,8 @@
 {
+  "shopMode": {
+    "title": "Demo store",
+    "notice": "Demo store. Orders are for testing only and will not be fulfilled. No real money is charged; use test payment details only."
+  },
       "customerRegister": {
         "title": "Create an account",
         "description": "Create your Lilimi Studio customer account.",
@@ -959,11 +963,10 @@
       "phone": "Phone number (optional)"
     },
     "order": {
-      "submit": "Place test order",
+      "submit": "Place order",
       "submitting": "Saving order…",
-      "demoNotice": "Demo version — test order only, with no payment or fulfilment.",
-      "successTitle": "Test order saved",
-      "successDescription": "Your order has been saved in the demo. No payment is required and the order will not be fulfilled.",
+      "successTitle": "Order saved",
+      "successDescription": "Your order has been saved. Check the summary for its payment status.",
       "reference": "Order reference"
     },
     "orderErrors": {
@@ -1019,8 +1022,7 @@
   },
   "checkoutPayment": {
     "orderCreated": "Your order has been saved. Payment has not been confirmed yet.",
-    "sandboxNotice": "Stripe test payment — use test payment details only. No real money will be charged.",
-    "pay": "Continue to test payment",
+    "pay": "Continue to payment",
     "starting": "Preparing your payment…",
     "error": "We could not open the payment page. Please try again. Your order has been saved.",
     "connectionError": "We could not connect to the server. Check your connection and try again.",
@@ -1033,7 +1035,7 @@
     "title": "Payment status",
     "checking": "Checking your payment status…",
     "pending": "Payment has not been confirmed yet. Confirmation may take a little longer to arrive.",
-    "succeeded": "Your test payment has been confirmed. No real money was charged.",
+    "succeeded": "Payment has been confirmed.",
     "failed": "This payment attempt was unsuccessful.",
     "expired": "This payment session has expired.",
     "cancelled": "You returned from Stripe without completing the process. Returning alone does not cancel your order or payment session.",
@@ -1047,9 +1049,8 @@
   },
   "orderPayment": {
     "title": "Payment",
-    "resume": "Complete test payment",
+    "resume": "Complete payment",
     "resuming": "Preparing your payment…",
-    "sandboxNotice": "Stripe test mode. No real money will be charged.",
     "error": "We could not open the payment page. Please try again. Do not place a new order.",
     "connectionError": "We could not connect to the server. Please retry payment for this same order.",
     "sessionClosed": "The previous attempt ended or expired. Click again to start a new payment for this order.",

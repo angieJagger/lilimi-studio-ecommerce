@@ -88,6 +88,7 @@ public class SecurityConfig {
           "/api/auth/csrf",
           "/api/auth/session",
           "/api/security/turnstile",
+          "/api/shop/configuration",
           "/api/payments/attempts/*",
           "/api/orders/*/items/*/download",
           "/api/orders/*/downloads",

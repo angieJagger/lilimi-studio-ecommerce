@@ -56,7 +56,7 @@ class OrderConfirmationMessageFactoryTest {
       .contains("Liczba sztuk: 1")
       .contains("29,00")
       .contains("wyłącznie produkty cyfrowe")
-      .contains("Płatności są symulowane w Stripe Sandbox")
+      .doesNotContain("Stripe Sandbox")
       .doesNotContain("DOSTAWA KURIEREM");
   }
 
@@ -90,7 +90,7 @@ class OrderConfirmationMessageFactoryTest {
       .contains("Quantity: 1")
       .contains("29.00")
       .contains("only digital products")
-      .contains("Payments are simulated in Stripe Sandbox")
+      .doesNotContain("Stripe Sandbox")
       .doesNotContain("DOSTAWA KURIEREM");
   }
 
