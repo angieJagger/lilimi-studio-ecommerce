@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { switchMap, type Observable } from 'rxjs';
+import { switchMap, tap, type Observable } from 'rxjs';
+import { AdminUnreadCountApiService } from '../layout/admin-unread-count-api.service';
 import { CsrfService } from '../../../core/auth/csrf.service';
 import { API_BASE_URL } from '../../../core/api/api-base-url';
 import type {
@@ -17,6 +18,7 @@ export class AdminOrderApiService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly csrf = inject(CsrfService);
+  private readonly unreadCounts = inject(AdminUnreadCountApiService);
 
   getOrders(page = 0, size = 20, filters: AdminOrderFilters = {}): Observable<AdminOrderPage> {
     let params = new HttpParams().set('page', page).set('size', size);
@@ -51,13 +53,12 @@ export class AdminOrderApiService {
   }
 
   markRead(id: string): Observable<void> {
-    return this.csrf
-      .initialize()
-      .pipe(
-        switchMap(() =>
-          this.http.post<void>(`${this.baseUrl}/admin/orders/${encodeURIComponent(id)}/read`, null),
-        ),
-      );
+    return this.csrf.initialize().pipe(
+      switchMap(() =>
+        this.http.post<void>(`${this.baseUrl}/admin/orders/${encodeURIComponent(id)}/read`, null),
+      ),
+      tap(() => this.unreadCounts.notifyCountsChanged()),
+    );
   }
 
   changeStatus(id: string, request: ChangeOrderStatusRequest): Observable<AdminOrderDetails> {

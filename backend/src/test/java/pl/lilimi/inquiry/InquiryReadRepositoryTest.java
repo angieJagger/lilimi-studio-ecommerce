@@ -124,6 +124,38 @@ class InquiryReadRepositoryTest {
       .isEmpty();
   }
 
+  @Test
+  void shouldCountUnreadInquiriesSeparatelyForEachAdministrator() {
+    UUID firstAdmin = saveAdministrator();
+    UUID secondAdmin = saveAdministrator();
+
+    long initialCount = reads.countUnread(firstAdmin);
+    assertThat(reads.countUnread(secondAdmin)).isEqualTo(initialCount);
+
+    UUID firstInquiry = saveInquiry();
+    UUID secondInquiry = saveInquiry();
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 2);
+
+    reads.markRead(firstAdmin, firstInquiry);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 1);
+    assertThat(reads.countUnread(secondAdmin))
+      .isEqualTo(initialCount + 2);
+
+    reads.markRead(firstAdmin, firstInquiry);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 1);
+
+    reads.markRead(firstAdmin, secondInquiry);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount);
+  }
+
   private UUID saveAdministrator() {
     return accounts.saveAndFlush(
       new UserAccount(

@@ -119,7 +119,9 @@
     "label": "Administration",
     "orders": "Orders",
     "products": "Products",
-    "inquiries": "Inquiries"
+    "inquiries": "Inquiries",
+    "unreadOrders": "Unread orders: {{ count }}",
+    "unreadInquiries": "Unread inquiries: {{ count }}"
   },
   "adminMfa": {
     "title": "Administrator verification",

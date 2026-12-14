@@ -122,6 +122,38 @@ class OrderReadRepositoryTest {
       .isEmpty();
   }
 
+  @Test
+  void shouldCountUnreadOrdersSeparatelyForEachAdministrator() {
+    UUID firstAdmin = saveAdministrator();
+    UUID secondAdmin = saveAdministrator();
+
+    long initialCount = reads.countUnread(firstAdmin);
+    assertThat(reads.countUnread(secondAdmin)).isEqualTo(initialCount);
+
+    UUID firstOrder = saveOrder();
+    UUID secondOrder = saveOrder();
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 2);
+
+    reads.markRead(firstAdmin, firstOrder);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 1);
+    assertThat(reads.countUnread(secondAdmin))
+      .isEqualTo(initialCount + 2);
+
+    reads.markRead(firstAdmin, firstOrder);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount + 1);
+
+    reads.markRead(firstAdmin, secondOrder);
+
+    assertThat(reads.countUnread(firstAdmin))
+      .isEqualTo(initialCount);
+  }
+
   private UUID saveAdministrator() {
     return accounts.saveAndFlush(
       new UserAccount(
