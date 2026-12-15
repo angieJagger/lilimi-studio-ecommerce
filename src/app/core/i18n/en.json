@@ -1297,6 +1297,12 @@
     "approachTitle": "Quality, clarity and your goals",
     "approach": "Every project starts with a conversation about your needs and expectations. Together, we define the scope, discuss the details and find an approach that fits your idea.",
     "cta": "Discuss your project",
+    "photoAlt": "Lilimi Studio founder holding a laptop, wearing a hoodie with the studio logo",
+    "highlights": {
+      "code": "Code",
+      "planning": "UX/UI",
+      "design": "Design"
+    },
     "valuesEyebrow": "What guides each project",
     "skillsTitle": "Design, code and craft under one roof",
     "toolsTitle": "Tools and technologies",
@@ -1338,7 +1344,7 @@
         "description": "Responsive websites built from scratch or with a CMS like WordPress, so you can easily edit your content."
       },
       "stores": {
-        "title": "Custom e-commerce",
+        "title": "Custom e-\u2060commerce",
         "description": "Sell products and digital files online with convenient payment and delivery options."
       },
       "automation": {
@@ -1382,7 +1388,7 @@
     },
     "items": {
       "websites": {
-        "title": "Websites and WordPress",
+        "title": "Business websites",
         "description": "Responsive business websites, built custom or on WordPress and other CMS platforms, with content that is easy to manage.",
         "action": "Discuss a website",
         "audience": "Local businesses, freelancers and small companies that need a clear online presence.",
@@ -1394,7 +1400,7 @@
         }
       },
       "stores": {
-        "title": "Online stores",
+        "title": "Custom e-\u2060commerce",
         "description": "WooCommerce or custom e-commerce: product catalogue, cart, checkout, orders and an administration panel.",
         "action": "Discuss a store",
         "audience": "Businesses selling physical products or digital downloads online.",
@@ -1405,8 +1411,20 @@
           "3": "Customer and administrator email notifications"
         }
       },
+      "automation": {
+        "title": "Process automation",
+        "description": "Automation of repetitive tasks in your shop and business: order handling, file delivery, notifications and connections between your tools.",
+        "action": "Ask about automation",
+        "audience": "Shops and small businesses that spend time retyping orders, sending files by hand and reminding customers.",
+        "included": {
+          "0": "Automatic order handling and status updates",
+          "1": "Delivery of digital files and secure download links",
+          "2": "Email notifications for customers and the administrator",
+          "3": "Connections to payments, sales documents and the tools you already use"
+        }
+      },
       "maintenance": {
-        "title": "Fixes and maintenance",
+        "title": "Support and maintenance",
         "description": "Bug fixes, performance and design improvements, updates and new features for an existing website or application.",
         "action": "Request a fix",
         "audience": "Owners of websites that need repairs, updates or additional features.",

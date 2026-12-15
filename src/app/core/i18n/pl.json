@@ -1300,6 +1300,12 @@
     "approachTitle": "Jakość, przejrzystość i Twoje cele",
     "approach": "Każdy projekt zaczynamy od rozmowy o potrzebach i oczekiwaniach. Ustalamy zakres, omawiamy szczegóły i szukamy rozwiązania dopasowanego do Twojego pomysłu.",
     "cta": "Porozmawiajmy o projekcie",
+    "photoAlt": "Założycielka Lilimi Studio z laptopem w bluzie z logo studia",
+    "highlights": {
+      "code": "Kod",
+      "planning": "Projektowanie",
+      "design": "Design"
+    },
     "valuesEyebrow": "Podstawy każdego projektu",
     "skillsTitle": "Projektowanie, kod i rzemiosło w jednym miejscu",
     "toolsTitle": "Narzędzia i technologie",
@@ -1341,7 +1347,7 @@
         "description": "Responsywne treści tworzone indywidualnie lub w systemach CMS typu WordPress z łatwością edycji treści."
       },
       "stores": {
-        "title": "Dedykowany e-commerce",
+        "title": "Dedykowany e-\u2060commerce",
         "description": "Sprzedawaj produkty i pliki online z wygodnymi płatnościami i dostawą."
       },
       "automation": {
@@ -1385,7 +1391,7 @@
     },
     "items": {
       "websites": {
-        "title": "Strony internetowe i WordPress",
+        "title": "Wizytówki i strony firmowe",
         "description": "Responsywne strony firmowe, tworzone indywidualnie lub na WordPressie i innych systemach CMS, z łatwą edycją treści.",
         "action": "Zapytaj o stronę",
         "audience": "Lokalne firmy, freelancerzy i małe przedsiębiorstwa potrzebujące czytelnej obecności w internecie.",
@@ -1397,7 +1403,7 @@
         }
       },
       "stores": {
-        "title": "Sklepy internetowe",
+        "title": "Dedykowany e-\u2060commerce",
         "description": "WooCommerce lub dedykowane e-commerce: katalog produktów, koszyk, zamówienia, płatności i panel administracyjny.",
         "action": "Zapytaj o sklep",
         "audience": "Firmy sprzedające produkty fizyczne lub pliki cyfrowe przez internet.",
@@ -1408,8 +1414,20 @@
           "3": "Powiadomienia e-mail dla klientów i administratora"
         }
       },
+      "automation": {
+        "title": "Automatyzacja procesów",
+        "description": "Automatyzacja powtarzalnych zadań w sklepie i firmie: obsługa zamówień, wysyłka plików, powiadomienia i połączenia między narzędziami.",
+        "action": "Zapytaj o automatyzację",
+        "audience": "Sklepy i małe firmy, które tracą czas na ręczne przepisywanie zamówień, wysyłanie plików i przypominanie klientom.",
+        "included": {
+          "0": "Automatyczna obsługa zamówień i zmian ich statusów",
+          "1": "Wysyłka plików cyfrowych i bezpiecznych linków do pobrania",
+          "2": "Powiadomienia e-mail dla klientów i administratora",
+          "3": "Połączenia z płatnościami, dokumentami sprzedaży i narzędziami, których już używasz"
+        }
+      },
       "maintenance": {
-        "title": "Poprawki i utrzymanie",
+        "title": "Wsparcie i utrzymanie",
         "description": "Naprawa błędów, poprawa wydajności i wyglądu, aktualizacje oraz nowe funkcje istniejącej strony lub aplikacji.",
         "action": "Zgłoś poprawki",
         "audience": "Właściciele stron wymagających naprawy, aktualizacji lub rozbudowy.",

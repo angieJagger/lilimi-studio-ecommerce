@@ -1,8 +1,9 @@
 // Shared presentation data for the home and service overview pages.
-// Project types match the existing inquiry API; stores and maintenance use "other".
+// Project types match the existing inquiry API; stores, automation and maintenance use "other".
 export const primaryStudioServices = [
   { id: 'websites', projectType: 'website' },
   { id: 'stores', projectType: 'other' },
+  { id: 'automation', projectType: 'other' },
   { id: 'maintenance', projectType: 'other' },
 ] as const;
 
