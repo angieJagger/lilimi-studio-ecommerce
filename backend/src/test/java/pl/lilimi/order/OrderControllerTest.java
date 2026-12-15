@@ -12,12 +12,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import pl.lilimi.DigitalPackageTestData;
 import pl.lilimi.PostgresTestConfiguration;
+import pl.lilimi.order.api.CreateOrderRequest;
 import pl.lilimi.order.application.OrderStockReservationService;
 import pl.lilimi.order.persistence.OrderItemRepository;
 import pl.lilimi.payment.domain.PaymentAttempt;
@@ -34,6 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 
 import java.time.Instant;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -282,26 +286,35 @@ class OrderControllerTest {
             """.formatted(email, delivery, productId);
   }
 
-  @Test
-  void shouldPublishAndSellPhysicalProductWithSelectedOptions() throws Exception {
-    var created = mockMvc.perform(multipart("/api/admin/products")
+  private MockHttpServletResponse createPhysicalProductWithOptions()
+    throws Exception {
+
+    return mockMvc.perform(multipart("/api/admin/products")
         .with(verifiedAdmin("admin@example.com"))
         .with(csrf())
         .file(new MockMultipartFile("metadata", "", "application/json", """
-          {
-            "productType": "physical",
-            "stockQuantity": 120,
-            "pl": {"name": "Breloczek testowy", "description": "Breloczek."},
-            "en": {"name": "Test keyring", "description": "A keyring."},
-            "physicalConfiguration": {
-              "priceInGrosz": 2490,
-              "variantAttributes": [{"name":"Color", "values":["Green","Black"]}]
-            }
+        {
+          "productType": "physical",
+          "stockQuantity": 120,
+          "pl": {"name": "Breloczek testowy", "description": "Breloczek."},
+          "en": {"name": "Test keyring", "description": "A keyring."},
+          "physicalConfiguration": {
+            "priceInGrosz": 2490,
+            "variantAttributes": [
+              {"name":"Color", "values":["Green","Black"]},
+              {"name":"Size", "values":["S","M"]}
+            ]
           }
-          """.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
+        }
+        """.getBytes(java.nio.charset.StandardCharsets.UTF_8))))
       .andExpect(status().isCreated())
       .andExpect(jsonPath("$.active").value(true))
       .andReturn().getResponse();
+  }
+
+  @Test
+  void shouldPublishAndSellPhysicalProductWithSelectedOptions() throws Exception {
+    var created = createPhysicalProductWithOptions();
     var mapper = JsonMapper.builder().build();
     var productId = mapper.readTree(created.getContentAsString()).get("id").asText();
 
@@ -325,7 +338,7 @@ class OrderControllerTest {
           "address": {"addressLine1": "Testowa 10", "postalCode": "65-001", "city": "Zielona Góra", "countryCode": "PL"}
         },
         "items": [
-          {"kind": "physical", "productId": "%s", "options": {"Color": "Green"}, "quantity": 120}
+          {"kind": "physical", "productId": "%s", "options": {"Color": "Green", "Size": "M"}, "quantity": 120}
         ]
       }
       """.formatted(productId);
@@ -361,6 +374,23 @@ class OrderControllerTest {
     var response = submission.getResponse();
 
     var orderId = UUID.fromString(mapper.readTree(response.getContentAsString()).get("id").asText());
+
+    var reorderedBody = body.replace(
+      "{\"Color\": \"Green\", \"Size\": \"M\"}",
+      "{\"Size\": \"M\", \"Color\": \"Green\"}"
+    );
+
+    assertThat(reorderedBody).isNotEqualTo(body);
+
+    mockMvc.perform(post("/api/orders")
+        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .with(csrf())
+        .header("Idempotency-Key", orderKey)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(reorderedBody))
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.id").value(orderId.toString()));
+
     mockMvc.perform(post("/api/orders")
         .cookie(submission.getResponse().getCookie("JSESSIONID"))
         .with(csrf())
@@ -375,9 +405,26 @@ class OrderControllerTest {
       Integer.class,
       productId
     )).isZero();
+
+    var changedBody = body.replace(
+      "\"Size\": \"M\"",
+      "\"Size\": \"S\""
+    );
+
+    assertThat(changedBody).isNotEqualTo(body);
+
+    mockMvc.perform(post("/api/orders")
+        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .with(csrf())
+        .header("Idempotency-Key", orderKey)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(changedBody))
+      .andExpect(status().isConflict())
+      .andExpect(jsonPath("$.code").value("ORDER_SUBMISSION_CONFLICT"));
+
     assertThat(jdbc.queryForObject(
       "SELECT physical_options FROM order_items WHERE order_id = ?", String.class, orderId
-    )).isEqualTo("Color: Green");
+    )).contains("Color: Green", "Size: M");
 
     mockMvc.perform(post("/api/orders")
         .with(csrf())
@@ -450,6 +497,101 @@ class OrderControllerTest {
       .andExpect(jsonPath("$.stockQuantity").value(120));
     mockMvc.perform(get("/api/products/breloczek-testowy"))
       .andExpect(status().isOk());
+  }
+
+  @Test
+  void shouldReuseOrderCreatedWithLegacyHashVersion() throws Exception {
+    var created = createPhysicalProductWithOptions();
+    var mapper = JsonMapper.builder().build();
+    var productId = mapper.readTree(created.getContentAsString())
+      .get("id").asText();
+
+    var orderKey = UUID.randomUUID();
+
+    var body = """
+    {
+      "language": "en",
+      "contact": {
+        "fullName": "Test Customer",
+        "email": "customer@example.com"
+      },
+      "delivery": {
+        "kind": "courier",
+        "methodId": "dpd-courier",
+        "address": {
+          "addressLine1": "Testowa 10",
+          "postalCode": "65-001",
+          "city": "Zielona Góra",
+          "countryCode": "PL"
+        }
+      },
+      "items": [
+        {
+          "kind": "physical",
+          "productId": "%s",
+          "options": {
+            "Size": "M",
+            "Color": "Green"
+          },
+          "quantity": 1
+        }
+      ]
+    }
+    """.formatted(productId);
+
+    var submission = mockMvc.perform(post("/api/orders")
+        .with(csrf())
+        .header("Idempotency-Key", orderKey.toString())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body))
+      .andExpect(status().isCreated())
+      .andReturn();
+
+    var orderId = mapper.readTree(
+      submission.getResponse().getContentAsString()
+    ).get("id").asText();
+
+    var request = mapper.readValue(body, CreateOrderRequest.class);
+
+    var legacyHash = HexFormat.of().formatHex(
+      MessageDigest.getInstance("SHA-256")
+        .digest(mapper.writeValueAsBytes(request))
+    );
+
+    var currentHash = jdbc.queryForObject(
+      "SELECT request_hash FROM order_submissions WHERE idempotency_key = ?",
+      String.class,
+      orderKey
+    );
+
+    assertThat(currentHash).isNotNull().isNotEqualTo(legacyHash);
+
+    int updated = jdbc.update("""
+      UPDATE order_submissions
+      SET request_hash = ?, hash_version = 1
+      WHERE idempotency_key = ?
+        AND hash_version = 2
+      """,
+      legacyHash,
+      orderKey
+    );
+
+    assertThat(updated).isEqualTo(1);
+
+    mockMvc.perform(post("/api/orders")
+        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .with(csrf())
+        .header("Idempotency-Key", orderKey.toString())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body))
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.id").value(orderId));
+
+    assertThat(jdbc.queryForObject(
+      "SELECT stock_quantity FROM products WHERE id = ?",
+      Integer.class,
+      productId
+    )).isEqualTo(119);
   }
 
   @Test

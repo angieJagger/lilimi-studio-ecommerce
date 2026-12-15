@@ -470,7 +470,7 @@ class DigitalOrderDownloadControllerTest {
     repository.save(session);
 
     UUID key = UUID.randomUUID();
-    submissions.reserve(key, "a".repeat(64), owner);
+    submissions.reserve(key, "a".repeat(64), 2, owner);
     submissions.attachOrder(key, orderId);
 
     return new Cookie("JSESSIONID", session.getId());
