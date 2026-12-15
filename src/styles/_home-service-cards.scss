@@ -1,369 +1,256 @@
-.offer {
-  .offer-card__heading {
-    display: grid;
-    grid-template-columns: 35px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    width: 100%;
+.offer__board {
+  position: relative;
+  isolation: isolate;
+  margin-top: 32px;
+}
+
+.offer__connections {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.offer__spark {
+  stroke-dasharray: 1 99;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 5px white);
+}
+
+.offer__grid {
+  display: grid;
+  gap: clamp(18px, 2.1vw, 30px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer__item {
+  display: grid;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.offer-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5.4cqw;
+  border: 1.5px solid var(--surface-glass-border-color);
+  border-top-color: var(--surface-glass-border-top-color);
+  border-radius: clamp(17px, 1.8vw, 25px);
+  color: var(--text-primary);
+  text-decoration: none;
+  background: linear-gradient(138deg, rgb(250 247 253 / 76%), rgb(243 238 252 / 54%));
+  backdrop-filter: blur(var(--surface-glass-blur));
+  box-shadow: var(--surface-glass-shadow), inset 0 1px 3px rgb(255 255 255 / 55%);
+
+  &:focus-visible {
+    outline: 3px solid var(--brand-primary);
+    outline-offset: 4px;
   }
-  .card-checklist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .store,
-  .fix {
-    width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .devices {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    color: #b9aef0;
-  }
-  .devices svg {
-    width: 19px;
-    height: 19px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .store,
-  .fix {
-    font:
-      12px/1.45 'Cascadia Mono',
-      Consolas,
-      monospace;
-  }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 3px 0;
-  }
-  .store .row,
-  .order {
-    justify-content: space-between;
-  }
-  .check {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 15px;
-    height: 15px;
-    border: 1px solid #8975a1;
-    border-radius: 50%;
-    color: transparent;
-    font-size: 11px;
-  }
-  .order {
-    display: flex;
-    border-top: 1px dashed #8975a1;
-    margin-top: 5px;
-    padding-top: 6px;
-    font-size: 11px;
-  }
-  .stamp-area {
-    min-height: 38px;
-    text-align: right;
-    padding: 9px 5px 1px;
-  }
-  .stamp {
-    display: inline-block;
-    color: #2f9e6f;
-    border: 2px solid #2f9e6f;
-    border-radius: 4px;
-    padding: 1px 7px;
-    opacity: 0;
-    transform: rotate(-9deg) scale(1.35);
-  }
-  .box {
-    display: grid;
-    flex: none;
-  }
-  .box span {
-    grid-area: 1/1;
-  }
-  .box span + span {
-    color: #20694e;
-    opacity: 0;
-  }
-  .progress {
-    height: 4px;
-    margin: 10px 0;
-    background: #a894bf75;
-    border-radius: 3px;
-    overflow: hidden;
-  }
-  .progress i {
-    display: block;
-    width: 0;
-    height: 100%;
-    background: #387e61;
-  }
-  .merged {
-    display: inline-block;
-    background: #6d4be8;
-    color: white;
-    border-radius: 12px;
-    padding: 3px 9px;
-    opacity: 0;
-    transform: scale(0.8);
-    transform-origin: left;
-  }
-  .offer-card:is(:hover, :focus-visible) .check {
-    background: #2f9e6f;
-    border-color: #2f9e6f;
-    color: white;
-  }
-  .offer-card:is(:hover, :focus-visible) .stamp {
-    opacity: 1;
-    transform: rotate(-9deg);
-  }
-  .offer-card:is(:hover, :focus-visible) .box span:first-child {
-    opacity: 0;
-  }
-  .offer-card:is(:hover, :focus-visible) .box span + span,
-  .offer-card:is(:hover, :focus-visible) .merged {
-    opacity: 1;
-    transform: none;
-  }
-  .offer-card:is(:hover, :focus-visible) .progress i {
-    width: 100%;
-  }
-  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-    .devices svg:hover {
-      color: #6d4be8;
-    }
-    .check,
-    .box span {
-      transition:
-        background 0.18s,
-        border-color 0.18s,
-        color 0.18s,
-        opacity 0.18s;
-      transition-delay: calc(var(--step) * 0.17s);
-    }
-    .stamp {
-      transition:
-        opacity 0.2s 0.85s,
-        transform 0.23s 0.85s;
-    }
-    .progress i {
-      transition: width 1s ease;
-    }
-    .merged {
-      transition:
-        opacity 0.2s 1s,
-        transform 0.2s 1s;
-    }
-  }
-  @media (hover: none) {
-    .check {
-      background: #2f9e6f;
-      border-color: #2f9e6f;
-      color: white;
-    }
-    .stamp {
-      opacity: 1;
-      transform: rotate(-9deg);
-    }
-    .box span:first-child {
-      opacity: 0;
-    }
-    .box span + span,
-    .merged {
-      opacity: 1;
-      transform: none;
-    }
-    .progress i {
-      width: 100%;
-    }
-  }
-  .website-preview {
-    display: grid;
-    gap: 19px;
-    width: 100%;
-  }
-  .editable {
-    position: relative;
-    width: 100%;
-    padding: 9px;
-    border: 1.5px dashed transparent;
-    border-radius: 6px;
-  }
-  .edit-toolbar {
-    position: absolute;
-    right: 5px;
-    top: calc(100% + 4px);
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: #2a2150;
-    color: #f6f3ff;
-    opacity: 0;
-  }
-  .edit-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 9px;
-  }
-  .edit-action {
-    display: inline-grid;
-    place-items: center;
-    min-height: 29px;
-    padding: 2px 10px;
-    border: 1px solid #bdb6cc;
-    border-radius: 5px;
-    background: #faf8ff;
-    color: var(--text-primary);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .edit-action--save {
-    background: #d9ccf5;
-  }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .edit-action:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 4px 8px #30283d24;
-    }
-  }
-  .offer-card:is(:hover, :focus-visible) .edit-toolbar {
-    opacity: 1;
-  }
-  .offer-card:is(:hover, :focus-visible) .editable {
-    border-color: #6d4be8;
+}
+
+.offer-card__title {
+  margin: 0;
+  max-width: 65%;
+  font-size: clamp(1.25rem, 6.6cqw, 2.375rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.offer-card__description {
+  margin: 0.65em 0 0;
+  max-width: 85%;
+  font-size: clamp(0.9375rem, 3.28cqw, 1.125rem);
+  line-height: 1.4;
+  font-weight: 540;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.offer-card__art,
+.offer-card__browser {
+  display: block;
+  filter: drop-shadow(0 8px 6px rgb(69 49 81 / 18%));
+  pointer-events: none;
+}
+
+.offer-card__browser {
+  width: 20%;
+  margin: -2% 0 2.4% -1%;
+}
+
+.offer-card__art {
+  position: absolute;
+  width: 36%;
+  top: 7%;
+  right: 3%;
+  overflow: visible;
+}
+
+.offer__item--stores,
+.offer__item--automation {
+  .offer-card {
+    padding: 7cqw;
   }
 
-  .edit-toolbar svg {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .offer-card__title {
+    max-width: 72%;
+    font-size: clamp(1.125rem, 7.7cqw, 2.0625rem);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .edit-toolbar {
-      transform: translateY(6px);
-      transition:
-        opacity 0.3s 0.15s,
-        transform 0.3s 0.15s;
-    }
-    .offer-card:is(:hover, :focus-visible) .edit-toolbar {
-      transform: translateY(0);
+
+  .offer-card__description {
+    max-width: none;
+    font-size: clamp(0.875rem, 4.2cqw, 1.0625rem);
+  }
+
+  .offer-card__art {
+    width: 26%;
+  }
+}
+
+.offer__item--maintenance {
+  .offer-card__art {
+    width: 38%;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .offer-card__description {
+    max-width: 61%;
+  }
+}
+
+@media (min-width: 44rem) {
+  // The shared middle row makes the two diagonal cards taller without changing reading order.
+  .offer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto clamp(44px, 6vw, 78px) auto;
+  }
+
+  .offer__item--websites {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .offer__item--stores {
+    grid-area: 1 / 2;
+  }
+
+  .offer__item--automation {
+    grid-area: 3 / 1;
+    justify-self: end;
+  }
+
+  .offer__item--maintenance {
+    grid-area: 2 / 2 / 4 / 3;
+  }
+
+  .offer__item--stores,
+  .offer__item--automation {
+    width: clamp(75%, 320px, 96%);
+    min-height: clamp(183px, 15.3vw, 212px);
+  }
+}
+
+@media (max-width: 43.999rem) {
+  .offer__connections {
+    display: none;
+  }
+
+  .offer__board::before {
+    content: '';
+    position: absolute;
+    inset: 12% 9%;
+    z-index: -1;
+    border: 2px solid #fff9;
+    border-radius: 28px;
+    box-shadow: 0 0 13px white;
+  }
+
+  .offer__item--stores,
+  .offer__item--automation {
+    width: 94%;
+  }
+
+  .offer__item--automation {
+    justify-self: end;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .offer__spark {
+    animation: offer-pulse 20s linear infinite;
+  }
+
+  .offer-card {
+    transition: transform 350ms, box-shadow 350ms;
+  }
+
+  .offer__item--websites .offer-card__art {
+    transition: transform 520ms cubic-bezier(0.16, 0.8, 0.24, 1);
+  }
+
+  .offer__item--stores .offer-card__art,
+  .offer-card__wheel {
+    transition: transform 850ms cubic-bezier(0.33, 0, 0.2, 1);
+  }
+
+  .offer-card__gear {
+    animation: offer-spin 14s linear infinite paused;
+
+    &--small {
+      animation-duration: 9.5s;
+      animation-direction: reverse;
     }
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .editable {
-      transition: border-color 0.3s;
-    }
-    .edit-action {
-      transition:
-        transform 0.2s,
-        box-shadow 0.2s;
-    }
-    .devices svg {
-      transition: color 0.2s;
-    }
+
+  .offer-card__wrench {
+    transform-origin: 158px 111px;
+    transition: transform 700ms ease-in-out;
   }
-  .browser-bar {
-    display: flex;
-    margin-bottom: 9px;
-    align-items: center;
-    gap: 4px;
-    width: 100%;
-    padding: 5px 8px;
-    border-radius: 8px;
-    background: #ece7fd;
-  }
-  .browser-bar i {
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #b9aef0;
-  }
-  .browser-bar span {
-    flex: 1;
-    margin-left: 5px;
-    padding: 1px 8px;
-    border-radius: 12px;
-    background: #fff;
-    color: #6a5fa0;
-    font-size: 11px;
-  }
-  .check {
-    position: relative;
-    top: -2px;
-    line-height: 1;
-  }
-  .git-commands {
-    display: grid;
-    gap: 3px;
-    margin-bottom: 7px;
-    color: #583c76;
-  }
-  @media (min-width: 48rem) {
-    .offer__grid {
-      grid-template-rows: auto 1fr;
+
+  .offer-card:is(:hover, :focus-visible) {
+    transform: translateY(-5px);
+    box-shadow: 0 21px 32px -14px rgb(69 49 81 / 32%), inset 0 1px 3px rgb(255 255 255 / 70%);
+
+    .offer__item--websites & .offer-card__art {
+      transform: translate(5%, -6%) rotate(6deg);
     }
-    .offer__grid > li {
-      display: grid;
-      grid-row: span 2;
-      grid-template-rows: subgrid;
+
+    .offer__item--stores & .offer-card__art {
+      transform: translateX(-8%);
     }
-    .offer-card {
-      display: grid;
-      grid-row: span 2;
-      grid-template-rows: subgrid;
-      min-width: 0;
-      align-items: start;
+
+    .offer-card__wheel {
+      transform: rotate(-76.4deg);
     }
-    .offer__grid > li {
-      min-width: 0;
+
+    .offer-card__gear {
+      animation-play-state: running;
     }
-    .fix {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .fix .card-checklist {
-      order: -1;
-      width: 100%;
-    }
-    .fix .git-commands {
-      margin-block: 8px 0;
-    }
-    .fix .progress {
-      width: 100%;
-    }
-  }
-  .git-command {
-    display: block;
-    width: max-content;
-    white-space: nowrap;
-  }
-  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
-    .git-command {
-      clip-path: inset(0 100% 0 0);
-    }
-    .offer-card:is(:hover, :focus-visible) .git-command {
-      animation: lilimi-service-git-type 0.55s steps(10, end) both;
+
+    .offer-card__wrench {
+      transform: rotate(-13deg);
     }
   }
 }
 
-@keyframes lilimi-service-git-type {
+@keyframes offer-pulse {
   to {
-    clip-path: inset(0);
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes offer-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

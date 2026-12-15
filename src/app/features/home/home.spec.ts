@@ -1,10 +1,13 @@
-import { provideRouter } from '@angular/router';
-import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { TranslocoService } from '@jsverse/transloco';
+import {
+  createProductCatalogMock,
+  provideProductCatalogTesting,
+} from '../../testing/product-catalog-testing';
+import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 import { ProductCatalogService } from '../products/product-catalog.service';
-import { createProductCatalogMock } from '../../testing/product-catalog-testing';
 import { Home } from './home';
-import { provideProductCatalogTesting } from '../../testing/product-catalog-testing';
 
 describe('Home', () => {
   let component: Home;
@@ -21,19 +24,30 @@ describe('Home', () => {
     await fixture.whenStable();
   });
 
-  it('should link each whole service card to its matching service section', () => {
-    const cards = Array.from(
-      fixture.nativeElement.querySelectorAll('a.offer-card'),
-    ) as HTMLAnchorElement[];
-    expect(cards).toHaveLength(3);
-    for (const card of cards) {
-      const href = card.getAttribute('href')!;
-      expect(href).toMatch(/^\/pl\/services#service-/);
-      expect(card.querySelector('h3')).not.toBeNull();
-      expect(card.querySelector('a')).toBeNull();
-    }
-    expect(new Set(cards.map((card) => card.hash)).size).toBe(3);
-  });
+  for (const language of ['pl', 'en'] as const) {
+    it(`should link all four ${language} cards to the three service sections`, async () => {
+      TestBed.inject(TranslocoService).setActiveLang(language);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const cards = Array.from(
+        fixture.nativeElement.querySelectorAll('a.offer-card'),
+      ) as HTMLAnchorElement[];
+      const sections = ['websites', 'stores', 'maintenance', 'maintenance'];
+      expect(cards.map((card) => card.getAttribute('href'))).toEqual(
+        sections.map((section) => `/${language}/services#service-${section}`),
+      );
+      for (const card of cards) {
+        expect(card.querySelector('a')).toBeNull();
+        for (const selector of ['h3', 'p']) {
+          const text = card.querySelector(selector)?.textContent?.trim();
+          expect(text).toBeTruthy();
+          expect(text).not.toContain('studioServices.');
+        }
+      }
+    });
+  }
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
