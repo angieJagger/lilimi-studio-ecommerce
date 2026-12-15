@@ -46,7 +46,7 @@ export class Home {
   protected readonly serviceCards = [
     { id: 'websites', section: 'websites' },
     { id: 'stores', section: 'stores' },
-    { id: 'automation', section: 'maintenance' },
+    { id: 'automation', section: 'automation' },
     { id: 'maintenance', section: 'maintenance' },
   ] as const satisfies readonly {
     id: string;

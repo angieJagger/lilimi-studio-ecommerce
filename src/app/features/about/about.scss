@@ -23,10 +23,83 @@
 .about__media {
   min-width: 0;
 }
+.about__portrait {
+  position: relative;
+  max-width: 480px;
+  aspect-ratio: 1 / 1.05;
+  margin-inline: auto;
+}
+/* Glowing ring behind the photo. Centre: 50% / 46%, radius: 38% of the width. */
+.about__ring {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 76%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgb(255 255 255 / 70%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 55%), transparent 65%);
+  box-shadow:
+    0 0 20px rgb(255 255 255 / 80%),
+    inset 0 0 20px rgb(255 255 255 / 50%);
+}
 .about__image {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
   display: block;
   width: 100%;
   height: auto;
+  transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(#000 84%, transparent);
+  mask-image: linear-gradient(#000 84%, transparent);
+}
+.about__highlights {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.about__highlight {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border: 1px solid rgb(255 255 255 / 90%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 72%);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 26px -14px rgb(48 40 61 / 40%);
+  color: var(--text-primary);
+  font-size: clamp(0.75rem, 2.4vw, 0.875rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.about__highlight svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Centred on the ring's left edge (200 deg), so the ring visibly runs through the chip. */
+.about__highlight--code {
+  left: 14%;
+  top: 33.5%;
+  transform: translate(-50%, -50%);
+}
+.about__highlight--planning {
+  right: -2%;
+  top: 36%;
+}
+.about__highlight--design {
+  right: 3%;
+  bottom: 22%;
 }
 .about__values {
   margin-block: 80px;

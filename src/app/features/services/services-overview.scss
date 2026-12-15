@@ -27,9 +27,6 @@
   gap: 18px;
   min-width: 0;
 }
-.service-row__copy .studio-eyebrow {
-  margin: 0;
-}
 .service-row__copy p {
   color: var(--text-secondary);
   margin: 0;
@@ -67,13 +64,29 @@
 }
 .service-row__included ul {
   margin: 0;
-  padding-left: 20px;
+  padding: 0;
+  list-style: none;
   display: grid;
   gap: 16px;
   line-height: 1.6;
 }
-.service-row__included li::marker {
-  color: var(--brand-primary);
+.service-row__included li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* Check mark in a soft circle; the stroke colour is the brand violet (#624478). */
+.service-row__included li::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 70%)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.3 2.3 4.7-4.8' fill='none' stroke='%23624478' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 14px no-repeat;
+  box-shadow: 0 0 0 1px rgb(98 68 120 / 20%);
 }
 @media (min-width: 48rem) {
   .service-row {
@@ -95,7 +108,22 @@
 }
 
 
-.service-row__copy > .studio-eyebrow { display: inline-grid; place-items: center; width: 35px; height: 35px; border: 1px solid var(--border-default); border-radius: 6px; }
+.service-row__head {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 22px);
+}
+.service-row__icon {
+  flex: none;
+  width: clamp(84px, 12vw, 116px);
+  height: auto;
+}
+.service-row__title {
+  min-width: 0;
+}
+.service-row__title h2 {
+  margin: 0;
+}
 
 .services-overview .studio-extras__card {
   background: rgb(243 238 252 / 35%);

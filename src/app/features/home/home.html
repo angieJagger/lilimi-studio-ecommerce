@@ -102,44 +102,60 @@
               [routerLink]="['/', language(), 'services']"
               [fragment]="'service-' + card.section"
             >
+              <!--
+                Decorative icons are standalone SVG files loaded through <img>. Referencing
+                gradients in an external sprite with <use> fails in Safari/iOS (the fills vanish).
+              -->
               @if (card.id === 'websites') {
-                <svg class="offer-card__browser" viewBox="0 0 100 90" aria-hidden="true">
-                  <use href="/images/home-services.svg#browser" />
-                </svg>
+                <img
+                  class="offer-card__browser"
+                  src="/images/services/browser.svg"
+                  width="100"
+                  height="90"
+                  alt=""
+                />
               }
-              <svg class="offer-card__art" viewBox="0 0 200 200" aria-hidden="true">
+              <span class="offer-card__art" aria-hidden="true">
                 @switch (card.id) {
                   @case ('websites') {
-                    <use href="/images/home-services.svg#rocket" />
+                    <img class="offer-card__layer" src="/images/services/rocket.svg" alt="" />
                   }
                   @case ('stores') {
-                    <use href="/images/home-services.svg#cart" />
-                    @for (x of [73, 139]; track x) {
-                      <g [attr.transform]="'translate(' + x + ' 173)'">
-                        <use class="offer-card__wheel" href="/images/home-services.svg#wheel" />
-                      </g>
-                    }
+                    <img class="offer-card__layer" src="/images/services/cart.svg" alt="" />
+                    <img
+                      class="offer-card__wheel offer-card__wheel--rear"
+                      src="/images/services/wheel.svg"
+                      alt=""
+                    />
+                    <img
+                      class="offer-card__wheel offer-card__wheel--front"
+                      src="/images/services/wheel.svg"
+                      alt=""
+                    />
                   }
                   @case ('automation') {
-                    <use href="/images/home-services.svg#clock" />
-                    <g transform="translate(66 120) scale(1.09)">
-                      <use class="offer-card__gear" href="/images/home-services.svg#gear" />
-                    </g>
-                    <g transform="translate(148 146) scale(.74) rotate(25)">
-                      <use
-                        class="offer-card__gear offer-card__gear--small"
-                        href="/images/home-services.svg#gear"
-                      />
-                    </g>
+                    <img class="offer-card__layer" src="/images/services/clock.svg" alt="" />
+                    <img
+                      class="offer-card__gear offer-card__gear--large"
+                      src="/images/services/gear.svg"
+                      alt=""
+                    />
+                    <img
+                      class="offer-card__gear offer-card__gear--small"
+                      src="/images/services/gear.svg"
+                      alt=""
+                    />
                   }
                   @case ('maintenance') {
-                    <use href="/images/home-services.svg#support" />
-                    <g transform="translate(13 1)">
-                      <use class="offer-card__wrench" href="/images/home-services.svg#tool" />
-                    </g>
+                    <img class="offer-card__layer" src="/images/services/support.svg" alt="" />
+                    <img
+                      class="offer-card__layer offer-card__wrench"
+                      src="/images/services/tool.svg"
+                      alt=""
+                    />
                   }
                 }
-              </svg>
+              </span>
               <h3 class="offer-card__title">
                 {{ 'studioServices.homeCards.' + card.id + '.title' | transloco }}
               </h3>
@@ -240,6 +256,8 @@
               "
               [priceInGrosz]="product.priceInGrosz"
               [pricePrefix]="product.priceType === 'from' ? ('products.priceFrom' | transloco) : ''"
+              [digital]="product.category === 'embroidery-patterns'"
+              [fileFormats]="product.category === 'embroidery-patterns' ? product.fileFormats : []"
               [locale]="language()"
             ></app-product-card>
           </a>

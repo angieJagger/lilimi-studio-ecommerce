@@ -180,6 +180,12 @@
                   [pricePrefix]="
                     relatedProduct.priceType === 'from' ? ('products.priceFrom' | transloco) : ''
                   "
+                  [digital]="relatedProduct.category === 'embroidery-patterns'"
+                  [fileFormats]="
+                    relatedProduct.category === 'embroidery-patterns'
+                      ? relatedProduct.fileFormats
+                      : []
+                  "
                   [locale]="language()"
                 ></app-product-card>
               </a>

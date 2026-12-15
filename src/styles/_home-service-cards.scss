@@ -91,9 +91,58 @@
 .offer-card__art {
   position: absolute;
   width: 36%;
+  aspect-ratio: 1;
   top: 7%;
   right: 3%;
-  overflow: visible;
+}
+
+// Icon layers are separate <img> SVG files. Positions are percentages of the square art box
+// (200 x 200 design units): a full layer file adds 25% padding on every side, so shadows and
+// the rotated rocket are not clipped.
+.offer-card__layer {
+  position: absolute;
+  top: -25%;
+  left: -25%;
+  width: 150%;
+  height: 150%;
+  max-width: none;
+}
+
+.offer-card__wheel,
+.offer-card__gear {
+  position: absolute;
+  max-width: none;
+}
+
+.offer-card__wheel {
+  top: 80.5%;
+  width: 12%;
+  height: 12%;
+
+  &--rear {
+    left: 30.5%;
+  }
+
+  &--front {
+    left: 63.5%;
+  }
+}
+
+.offer-card__gear {
+  &--large {
+    top: 34.385%;
+    left: 7.385%;
+    width: 51.23%;
+    height: 51.23%;
+  }
+
+  &--small {
+    top: 55.61%;
+    left: 56.61%;
+    width: 34.78%;
+    height: 34.78%;
+    rotate: 25deg;
+  }
 }
 
 .offer__item--stores,
@@ -108,13 +157,17 @@
   }
 
   .offer-card__description {
-    max-width: none;
+    max-width: 74%;
     font-size: clamp(0.875rem, 4.2cqw, 1.0625rem);
   }
 
   .offer-card__art {
     width: 26%;
   }
+}
+
+.offer__item--websites .offer-card__description {
+  max-width: 64%;
 }
 
 .offer__item--maintenance {
@@ -183,6 +236,26 @@
   .offer__item--automation {
     justify-self: end;
   }
+
+  // The icon sits in the top-right corner of the card, so the text has to stop
+  // before it (the card grows taller instead of the text running under the icon).
+  .offer__item--stores,
+  .offer__item--automation {
+    .offer-card__description {
+      max-width: 70%;
+    }
+  }
+
+  .offer__item--websites .offer-card__description {
+    max-width: 62%;
+  }
+}
+
+// The support card is a short, wide card here; keep its larger icon inside it.
+@media (min-width: 36rem) and (max-width: 43.999rem) {
+  .offer__item--maintenance .offer-card__art {
+    width: 32%;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -213,7 +286,8 @@
   }
 
   .offer-card__wrench {
-    transform-origin: 158px 111px;
+    // Pivot of the wrench handle: (171, 112) design units, expressed in the padded layer box.
+    transform-origin: 73.667% 54%;
     transition: transform 700ms ease-in-out;
   }
 

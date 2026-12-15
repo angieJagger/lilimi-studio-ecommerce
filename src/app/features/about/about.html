@@ -18,13 +18,43 @@
       </div>
     </div>
     <div class="about__media">
-      <img
-        class="about__image"
-        src="/images/lilimi-animacja.svg"
-        width="1150"
-        height="570"
-        alt=""
-      />
+      <div class="about__portrait">
+        <span class="about__ring" aria-hidden="true"></span>
+        <img
+          class="about__image"
+          src="/images/about/lilimi-founder.webp"
+          width="953"
+          height="900"
+          [attr.alt]="'about.photoAlt' | transloco"
+          fetchpriority="high"
+        />
+        <ul class="about__highlights">
+          <li class="about__highlight about__highlight--code">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />
+            </svg>
+            {{ 'about.highlights.code' | transloco }}
+          </li>
+          <li class="about__highlight about__highlight--planning">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+            </svg>
+            {{ 'about.highlights.planning' | transloco }}
+          </li>
+          <li class="about__highlight about__highlight--design">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="13.5" cy="6.5" r="1.5" />
+              <circle cx="17.5" cy="10.5" r="1.5" />
+              <circle cx="8.5" cy="7.5" r="1.5" />
+              <circle cx="6.5" cy="12.5" r="1.5" />
+              <path
+                d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"
+              />
+            </svg>
+            {{ 'about.highlights.design' | transloco }}
+          </li>
+        </ul>
+      </div>
     </div>
   </header>
   <section class="about__values" aria-labelledby="about-approach-title">

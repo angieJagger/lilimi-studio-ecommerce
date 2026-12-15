@@ -25,7 +25,7 @@ describe('Home', () => {
   });
 
   for (const language of ['pl', 'en'] as const) {
-    it(`should link all four ${language} cards to the three service sections`, async () => {
+    it(`should link all four ${language} cards to their service sections`, async () => {
       TestBed.inject(TranslocoService).setActiveLang(language);
       fixture.detectChanges();
       await fixture.whenStable();
@@ -33,7 +33,7 @@ describe('Home', () => {
       const cards = Array.from(
         fixture.nativeElement.querySelectorAll('a.offer-card'),
       ) as HTMLAnchorElement[];
-      const sections = ['websites', 'stores', 'maintenance', 'maintenance'];
+      const sections = ['websites', 'stores', 'automation', 'maintenance'];
       expect(cards.map((card) => card.getAttribute('href'))).toEqual(
         sections.map((section) => `/${language}/services#service-${section}`),
       );

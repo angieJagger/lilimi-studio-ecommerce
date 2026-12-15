@@ -24,6 +24,12 @@ export class ProductCard {
 
   readonly pricePrefix = input('');
 
+  /** Digital products get a download icon next to the type label. */
+  readonly digital = input(false);
+
+  /** File formats shown as chips; they replace the description on the card. */
+  readonly fileFormats = input<readonly string[]>([]);
+
   protected readonly formattedPrice = computed(() =>
     new Intl.NumberFormat(this.locale(), {
       style: 'currency',

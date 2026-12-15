@@ -4,7 +4,7 @@
   </h1>
 
   @if (removalMessage(); as message) {
-    <output>{{ message | transloco }}</output>
+    <output class="products-removal-message">{{ message | transloco }}</output>
   }
 
   @if (isLoading()) {
@@ -25,19 +25,21 @@
   </button>
   }
   } @else if (products(); as result) {
-    <button class="button button--secondary" type="button"
-      [attr.aria-pressed]="showArchived()" [disabled]="isLoading() || isSaving() || isCreatingDraft()"
-      (click)="toggleArchive()">
-      {{ (showArchived() ? 'adminProducts.removal.backToProducts' : 'adminProducts.removal.openArchive') | transloco }}
-    </button>
+    <div class="products-actions">
+      <button class="button button--secondary" type="button"
+        [attr.aria-pressed]="showArchived()" [disabled]="isLoading() || isSaving() || isCreatingDraft()"
+        (click)="toggleArchive()">
+        {{ (showArchived() ? 'adminProducts.removal.backToProducts' : 'adminProducts.removal.openArchive') | transloco }}
+      </button>
 
-    @if (!showArchived()) {
-    <button class="button button--primary" type="button"
-      [attr.aria-expanded]="showProductTypePicker()" [disabled]="isCreatingDraft()"
-      (click)="showProductTypePicker.set(!showProductTypePicker())">
-      {{ 'adminProducts.create.addProduct' | transloco }}
-    </button>
-    }
+      @if (!showArchived()) {
+        <button class="button button--primary" type="button"
+          [attr.aria-expanded]="showProductTypePicker()" [disabled]="isCreatingDraft()"
+          (click)="showProductTypePicker.set(!showProductTypePicker())">
+          {{ 'adminProducts.create.addProduct' | transloco }}
+        </button>
+      }
+    </div>
 
     @if (showProductTypePicker()) {
       <fieldset class="product-type-picker" [disabled]="isCreatingDraft()">
@@ -351,29 +353,41 @@
             @if (showArchived()) {
               {{ 'adminProducts.removal.archivedStatus' | transloco }}
             } @else {
-            @if (product.active && product.stockQuantity === 0) {
-              {{ 'adminProducts.outOfStock' | transloco }}
-            } @else {
-              {{ (product.active ? 'adminProducts.active' : 'adminProducts.inactive') | transloco }}
-            }
+              @if (product.active && product.stockQuantity === 0) {
+                {{ 'adminProducts.outOfStock' | transloco }}
+              } @else {
+                {{ (product.active ? 'adminProducts.active' : 'adminProducts.inactive') | transloco }}
+              }
 
-            <button class="product-visibility-button" type="button" [attr.data-product-id]="product.id" [disabled]="
-                isSaving() ||
-                pendingProduct() !== null ||
-                visibilityErrorKey() !== null
-              " (click)="requestVisibilityChange(product)">
-              {{
-              (
-              product.active
-              ? 'adminProducts.hide'
-              : 'adminProducts.show'
-              ) | transloco
-              }}
-            </button>
-            <button type="button" [disabled]="isSaving() || pendingProduct() !== null"
-              (click)="removeProduct(product)">
-              {{ 'adminProducts.removal.removeProduct' | transloco }}
-            </button>
+              @let visibilityLabel = (product.active ? 'adminProducts.hide' : 'adminProducts.show') | transloco;
+              @let removeLabel = 'adminProducts.removal.removeProduct' | transloco;
+              <div class="product-row-actions">
+                <button class="product-icon-button" type="button"
+                  [attr.data-product-id]="product.id"
+                  [title]="visibilityLabel"
+                  [disabled]="isSaving() || pendingProduct() !== null || visibilityErrorKey() !== null"
+                  (click)="requestVisibilityChange(product)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    @if (product.active) {
+                      <path d="M3 3l18 18M6.5 6.5A16 16 0 0 0 2 12q4 7 10 7a10 10 0 0 0 5.5-1.5" />
+                      <path d="M10 5.2Q17 4 22 12a17 17 0 0 1-2.2 3.2M9.88 9.88a3 3 0 0 0 4.24 4.24" />
+                    } @else {
+                      <path d="M2 12q4-7 10-7t10 7q-4 7-10 7T2 12Z" />
+                      <circle cx="12" cy="12" r="3" />
+                    }
+                  </svg>
+                  <span class="visually-hidden">{{ visibilityLabel }} — {{ product.slug }}</span>
+                </button>
+                <button class="product-icon-button product-icon-button--remove" type="button"
+                  [title]="removeLabel"
+                  [disabled]="isSaving() || pendingProduct() !== null"
+                  (click)="removeProduct(product)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" />
+                  </svg>
+                  <span class="visually-hidden">{{ removeLabel }} — {{ product.slug }}</span>
+                </button>
+              </div>
             }
           </td>
 
