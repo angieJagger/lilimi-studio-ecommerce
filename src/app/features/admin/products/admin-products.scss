@@ -213,10 +213,57 @@ button:focus-visible {
   gap: 12px;
 }
 
-.product-visibility-button {
+.products-removal-message {
   display: block;
-  margin-top: 8px;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-block-end: 20px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--border-brand);
+  border-radius: 8px;
+  background: var(--surface-brand-soft);
+  overflow-wrap: anywhere;
 }
+
+.product-row-actions {
+  display: flex;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.product-icon-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 25%);
+  color: var(--text-primary);
+
+  svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:enabled:hover {
+    background: var(--surface-brand-soft);
+    border-color: var(--border-brand);
+  }
+
+  &--remove:enabled:hover {
+    background: rgb(190 45 70 / 10%);
+    border-color: var(--status-error);
+    color: var(--status-error);
+  }
+}
+
 :host .product-draft-options {
   display: grid;
   gap: 12px;
