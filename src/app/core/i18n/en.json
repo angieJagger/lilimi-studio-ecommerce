@@ -1333,29 +1333,21 @@
   },
   "studioServices": {
     "homeCards": {
-      "websiteTitle": "Websites",
-      "websiteAddress": "mywebsite.com",
-      "save": "Save",
-      "cancel": "Cancel",
+      "websites": {
+        "title": "Business websites",
+        "description": "Responsive websites built from scratch or with a CMS like WordPress, so you can easily edit your content."
+      },
       "stores": {
-        "title": "Custom online stores",
-        "catalog": "Product catalogue",
-        "cart": "Shopping cart",
-        "orders": "Orders",
-        "payments": "Payments",
-        "delivery": "Delivery options",
-        "admin": "Admin panel",
-        "order": "Order",
-        "paid": "Paid"
+        "title": "Custom e-commerce",
+        "description": "Sell products and digital files online with convenient payment and delivery options."
+      },
+      "automation": {
+        "title": "Process automation",
+        "description": "Automate order processing, file delivery and notifications."
       },
       "maintenance": {
-        "bugFixes": "Bug fixes",
-        "improvements": "Performance and design improvements",
-        "updates": "Updates",
-        "seo": "Technical SEO fixes",
-        "security": "Website security",
-        "features": "New features",
-        "merged": "Merged"
+        "title": "Support and maintenance",
+        "description": "Updates, bug fixes, performance improvements and design refinements."
       }
     },
     "eyebrow": "Services",

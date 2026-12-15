@@ -1,9 +1,9 @@
-import { primaryStudioServices, additionalStudioServices } from '../../shared/studio-services';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ProductCard } from '../../shared/components/product-card/product-card';
+import { additionalStudioServices, type primaryStudioServices } from '../../shared/studio-services';
 import { ProductCatalogService } from '../products/product-catalog.service';
 
 @Component({
@@ -32,29 +32,22 @@ export class Home {
       return product ? [product] : [];
     }),
   );
+
+  protected readonly additionalServices = additionalStudioServices;
+  protected readonly serviceCards = [
+    { id: 'websites', section: 'websites' },
+    { id: 'stores', section: 'stores' },
+    { id: 'automation', section: 'maintenance' },
+    { id: 'maintenance', section: 'maintenance' },
+  ] as const satisfies readonly {
+    id: string;
+    section: (typeof primaryStudioServices)[number]['id'];
+  }[];
+
   constructor() {
     // Refresh an earlier catalog snapshot when returning after product edits.
     if (this.catalog.state().status !== 'loading') {
       this.catalog.reload();
     }
   }
-
-  protected readonly primaryServices = primaryStudioServices;
-  protected readonly additionalServices = additionalStudioServices;
-  protected readonly storeFeatures = [
-    'catalog',
-    'cart',
-    'orders',
-    'payments',
-    'delivery',
-    'admin',
-  ] as const;
-  protected readonly maintenanceFeatures = [
-    'bugFixes',
-    'improvements',
-    'updates',
-    'seo',
-    'security',
-    'features',
-  ] as const;
 }

@@ -1336,29 +1336,21 @@
   },
   "studioServices": {
     "homeCards": {
-      "websiteTitle": "Strony internetowe",
-      "websiteAddress": "mojastrona.pl",
-      "save": "Zapisz",
-      "cancel": "Anuluj",
+      "websites": {
+        "title": "Wizytówki i strony firmowe",
+        "description": "Responsywne treści tworzone indywidualnie lub w systemach CMS typu WordPress z łatwością edycji treści."
+      },
       "stores": {
-        "title": "Dedykowane sklepy internetowe",
-        "catalog": "Katalog produktów",
-        "cart": "Koszyk",
-        "orders": "Zamówienia",
-        "payments": "Płatności",
-        "delivery": "Opcje dostawy",
-        "admin": "Panel administracyjny",
-        "order": "Zamówienie",
-        "paid": "Zapłacono"
+        "title": "Dedykowany e-commerce",
+        "description": "Sprzedawaj produkty i pliki online z wygodnymi płatnościami i dostawą."
+      },
+      "automation": {
+        "title": "Automatyzacja procesów",
+        "description": "Automatyzuj obsługę zamówień, wysyłkę plików i powiadomienia."
       },
       "maintenance": {
-        "bugFixes": "Naprawa błędów",
-        "improvements": "Poprawa wydajności i wyglądu",
-        "updates": "Aktualizacje",
-        "seo": "Poprawki techniczne SEO",
-        "security": "Zabezpieczenia strony",
-        "features": "Nowe funkcje",
-        "merged": "Scalono"
+        "title": "Wsparcie i utrzymanie",
+        "description": "Aktualizacje, naprawa błędów, poprawa wydajności i wyglądu."
       }
     },
     "eyebrow": "Usługi",

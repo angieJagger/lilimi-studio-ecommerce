@@ -50,124 +50,91 @@
     <h2 id="offer-title" class="heading-2 offer__title">
       {{ 'studioServices.homeTitle' | transloco }}
     </h2>
-    <ol class="offer__grid">
-      @for (item of primaryServices; track item.id; let index = $index) {
-        <li>
-          <a
-            class="offer-card"
-            [class.offer-card--store]="item.id === 'stores'"
-            [class.offer-card--maintenance]="item.id === 'maintenance'"
-            [routerLink]="['/', language(), 'services']"
-            [fragment]="'service-' + item.id"
-          >
-            <div class="offer-card__heading">
-              <span class="offer-card__number" aria-hidden="true">{{ index + 1 }}</span>
-              <h3 class="offer-card__title">
-                @if (item.id === 'websites') {
-                  {{ 'studioServices.homeCards.websiteTitle' | transloco }}
-                } @else if (item.id === 'stores') {
-                  {{ 'studioServices.homeCards.stores.title' | transloco }}
-                } @else {
-                  {{ 'studioServices.items.' + item.id + '.title' | transloco }}
+    <div class="offer__board">
+      <svg
+        class="offer__connections"
+        viewBox="0 0 1100 550"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="white"
+        aria-hidden="true"
+      >
+        <defs>
+          <path
+            id="offer-circuit"
+            pathLength="100"
+            d="M95 120H58Q32 120 32 146V409Q32 478 115 478H945Q1000 478 1000 409V144Q1000 85 930 85H95"
+          />
+        </defs>
+        @for (offset of [0, 8, 16, 24, 32, 40]; track offset) {
+          <g [attr.transform]="'translate(' + offset + ' ' + offset + ')'">
+            <use href="#offer-circuit" stroke-width="1.4" opacity=".53" />
+            <use
+              class="offer__spark"
+              href="#offer-circuit"
+              stroke-width="3"
+              [style.animation-delay.s]="-$index * 0.78"
+            />
+          </g>
+        }
+      </svg>
+      <ol class="offer__grid">
+        @for (card of serviceCards; track card.id) {
+          <li [class]="'offer__item offer__item--' + card.id">
+            <a
+              class="offer-card"
+              [routerLink]="['/', language(), 'services']"
+              [fragment]="'service-' + card.section"
+            >
+              @if (card.id === 'websites') {
+                <svg class="offer-card__browser" viewBox="0 0 100 90" aria-hidden="true">
+                  <use href="/images/home-services.svg#browser" />
+                </svg>
+              }
+              <svg class="offer-card__art" viewBox="0 0 200 200" aria-hidden="true">
+                @switch (card.id) {
+                  @case ('websites') {
+                    <use href="/images/home-services.svg#rocket" />
+                  }
+                  @case ('stores') {
+                    <use href="/images/home-services.svg#cart" />
+                    @for (x of [73, 139]; track x) {
+                      <g [attr.transform]="'translate(' + x + ' 173)'">
+                        <use class="offer-card__wheel" href="/images/home-services.svg#wheel" />
+                      </g>
+                    }
+                  }
+                  @case ('automation') {
+                    <use href="/images/home-services.svg#clock" />
+                    <g transform="translate(66 120) scale(1.09)">
+                      <use class="offer-card__gear" href="/images/home-services.svg#gear" />
+                    </g>
+                    <g transform="translate(148 146) scale(.74) rotate(25)">
+                      <use
+                        class="offer-card__gear offer-card__gear--small"
+                        href="/images/home-services.svg#gear"
+                      />
+                    </g>
+                  }
+                  @case ('maintenance') {
+                    <use href="/images/home-services.svg#support" />
+                    <g transform="translate(13 1)">
+                      <use class="offer-card__wrench" href="/images/home-services.svg#tool" />
+                    </g>
+                  }
                 }
+              </svg>
+              <h3 class="offer-card__title">
+                {{ 'studioServices.homeCards.' + card.id + '.title' | transloco }}
               </h3>
-            </div>
-
-            @switch (item.id) {
-              @case ('websites') {
-                <div class="website-preview">
-                  <div class="editable">
-                    <div class="browser-bar" aria-hidden="true">
-                      <i></i><i></i><i></i>
-                      <span>{{ 'studioServices.homeCards.websiteAddress' | transloco }}</span>
-                    </div>
-                    <div class="edit-toolbar" aria-hidden="true">
-                      <svg viewBox="0 0 24 24">
-                        <path d="M7 12h6a3 3 0 0 1 0 6H7zm0 0V6h5a3 3 0 0 1 0 6" /></svg
-                      ><svg viewBox="0 0 24 24"><path d="M11 6h7M6 18h7m2-12L9 18" /></svg
-                      ><svg viewBox="0 0 24 24">
-                        <path
-                          d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5m2.5 5.5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1.5-1.5"
-                        /></svg
-                      ><svg viewBox="0 0 24 24">
-                        <path d="m4 20 4-.8L20 7a2.8 2.8 0 0 0-4-4L4 15zM14 5l4 4" />
-                      </svg>
-                    </div>
-                    <p class="offer-card__description">
-                      {{ 'studioServices.items.websites.description' | transloco }}
-                    </p>
-                    <div class="edit-actions" aria-hidden="true">
-                      <span class="edit-action edit-action--save">
-                        {{ 'studioServices.homeCards.save' | transloco }}
-                      </span>
-                      <span class="edit-action">
-                        {{ 'studioServices.homeCards.cancel' | transloco }}
-                      </span>
-                    </div>
-                  </div>
-                  <div aria-hidden="true">
-                    <div class="devices">
-                      <svg viewBox="0 0 24 24">
-                        <rect x="2" y="3" width="20" height="13" rx="1" />
-                        <path d="M12 16v4m-5 0h10" /></svg
-                      ><svg viewBox="0 0 24 24">
-                        <rect x="4" y="2" width="16" height="20" rx="2" />
-                        <path d="M11 18h2" /></svg
-                      ><svg viewBox="0 0 24 24">
-                        <rect x="6" y="2" width="12" height="20" rx="2" />
-                        <path d="M11 18h2" />
-                      </svg>
-                    </div>
-                  </div>
-                </div>
-              }
-              @case ('stores') {
-                <div class="store">
-                  <ul class="card-checklist">
-                    @for (feature of storeFeatures; track feature; let step = $index) {
-                      <li class="row" [style.--step]="step">
-                        {{ 'studioServices.homeCards.stores.' + feature | transloco }}
-                        <span class="check" aria-hidden="true">✓</span>
-                      </li>
-                    }
-                  </ul>
-                  <div aria-hidden="true">
-                    <div class="order">
-                      <span>{{ 'studioServices.homeCards.stores.order' | transloco }}</span>
-                      <span>#1042</span>
-                    </div>
-                    <div class="stamp-area">
-                      <span class="stamp">{{
-                        'studioServices.homeCards.stores.paid' | transloco
-                      }}</span>
-                    </div>
-                  </div>
-                </div>
-              }
-              @case ('maintenance') {
-                <div class="fix">
-                  <div class="git-commands" aria-hidden="true">
-                    <code class="git-command">$ git push</code>
-                  </div>
-                  <ul class="card-checklist">
-                    @for (feature of maintenanceFeatures; track feature; let step = $index) {
-                      <li class="row" [style.--step]="step">
-                        <span class="box" aria-hidden="true"><span>[ ]</span><span>[x]</span></span>
-                        {{ 'studioServices.homeCards.maintenance.' + feature | transloco }}
-                      </li>
-                    }
-                  </ul>
-                  <div class="progress" aria-hidden="true"><i></i></div>
-                  <span class="merged" aria-hidden="true">
-                    ⑂ {{ 'studioServices.homeCards.maintenance.merged' | transloco }}
-                  </span>
-                </div>
-              }
-            }
-          </a>
-        </li>
-      }
-    </ol>
+              <p class="offer-card__description">
+                {{ 'studioServices.homeCards.' + card.id + '.description' | transloco }}
+              </p>
+            </a>
+          </li>
+        }
+      </ol>
+    </div>
     <section class="studio-extras" aria-labelledby="extra-services-title">
       <h3 id="extra-services-title">{{ 'studioServices.moreTitle' | transloco }}</h3>
       <ul class="studio-extras__grid">
