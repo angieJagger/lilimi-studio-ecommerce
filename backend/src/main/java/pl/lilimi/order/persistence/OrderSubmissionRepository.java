@@ -17,31 +17,44 @@ public class OrderSubmissionRepository {
     this.jdbcTemplate = jdbcTemplate;
   }
 
-  public void reserve(UUID idempotencyKey, String requestHash, UUID guestOwner) {
+  public void reserve(
+    UUID idempotencyKey,
+    String requestHash,
+    int hashVersion,
+    UUID guestOwner
+  ) {
     jdbcTemplate.update("""
-            INSERT INTO order_submissions (
-                idempotency_key,
-                request_hash,
-                guest_owner
-            )
-            VALUES (?, ?, ?)
-            ON CONFLICT (idempotency_key) DO NOTHING
-            """,
+          INSERT INTO order_submissions (
+              idempotency_key,
+              request_hash,
+              hash_version,
+              guest_owner
+          )
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT (idempotency_key) DO NOTHING
+          """,
       idempotencyKey,
-      requestHash, guestOwner
+      requestHash,
+      hashVersion,
+      guestOwner
     );
   }
 
   public OrderSubmission lock(UUID idempotencyKey) {
     return jdbcTemplate.queryForObject("""
-            SELECT idempotency_key, request_hash, order_id, guest_owner
-            FROM order_submissions
-            WHERE idempotency_key = ?
-            FOR UPDATE
-            """,
+          SELECT idempotency_key,
+                 request_hash,
+                 hash_version,
+                 order_id,
+                 guest_owner
+          FROM order_submissions
+          WHERE idempotency_key = ?
+          FOR UPDATE
+          """,
       (resultSet, rowNumber) -> new OrderSubmission(
         resultSet.getObject("idempotency_key", UUID.class),
         resultSet.getString("request_hash"),
+        resultSet.getInt("hash_version"),
         resultSet.getObject("order_id", UUID.class),
         resultSet.getObject("guest_owner", UUID.class)
       ),

@@ -17,6 +17,7 @@ import pl.lilimi.security.application.PublicFormRateLimiter;
 import pl.lilimi.security.turnstile.TurnstileVerifier;
 
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.SerializationFeature;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -24,15 +25,24 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
+
 @Service
 @Validated
 public class OrderSubmissionService {
 
+  private static final int CURRENT_HASH_VERSION = 2;
+  private static final int LEGACY_HASH_VERSION = 1;
+
+  private static final JsonMapper LEGACY_MAPPER = JsonMapper.builder()
+    .build();
+
+  private static final JsonMapper CURRENT_MAPPER = JsonMapper.builder()
+    .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+    .build();
   private final OrderService orderService;
   private final OrderRepository orderRepository;
   private final OrderSubmissionRepository submissionRepository;
   private final OrderConfirmationEmailRepository confirmationEmails;
-  private final JsonMapper mapper = JsonMapper.builder().build();
   private final PublicFormRateLimiter rateLimiter;
   private final TurnstileVerifier turnstileVerifier;
 
@@ -91,16 +101,22 @@ public class OrderSubmissionService {
     String source, UUID guestOwner,
     String turnstileToken
   ) {
-    String requestHash = hash(request);
+    String requestHash = hash(request, CURRENT_HASH_VERSION);
 
     submissionRepository.reserve(
       idempotencyKey,
-      requestHash, guestOwner
+      requestHash,
+      CURRENT_HASH_VERSION,
+      guestOwner
     );
 
     var submission = submissionRepository.lock(idempotencyKey);
 
-    if (!submission.requestHash().equals(requestHash)
+    String expectedHash = submission.hashVersion() == CURRENT_HASH_VERSION
+      ? requestHash
+      : hash(request, submission.hashVersion());
+
+    if (!submission.requestHash().equals(expectedHash)
       || !Objects.equals(submission.guestOwner(), guestOwner)) {
       throw new OrderSubmissionConflictException();
     }
@@ -152,7 +168,15 @@ public class OrderSubmissionService {
     return order;
   }
 
-  private String hash(CreateOrderRequest request) {
+  private String hash(CreateOrderRequest request, int hashVersion) {
+    JsonMapper mapper = switch (hashVersion) {
+      case LEGACY_HASH_VERSION -> LEGACY_MAPPER;
+      case CURRENT_HASH_VERSION -> CURRENT_MAPPER;
+      default -> throw new IllegalStateException(
+        "Unsupported order hash version: " + hashVersion
+      );
+    };
+
     byte[] json = mapper.writeValueAsBytes(request);
 
     try {
