@@ -55,6 +55,7 @@ describe('Checkout', () => {
 
   const orderApiMock = {
     createOrder: vi.fn(),
+    getGuestPayment: vi.fn(),
   };
 
   const submissionKeysMock = {
@@ -80,6 +81,12 @@ describe('Checkout', () => {
   };
 
   beforeEach(async () => {
+    orderApiMock.getGuestPayment.mockReset();
+    vi.stubGlobal('sessionStorage', {
+      getItem: vi.fn(() => null),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    });
     vi.stubGlobal('localStorage', {
       getItem: vi.fn(() => null),
       setItem: vi.fn(),
@@ -203,6 +210,7 @@ describe('Checkout', () => {
       expect.any(Object),
       '7c82dd0f-9289-4a9e-bf58-05b415d6da48',
       'test-checkout-token',
+      2900,
     );
   });
 
@@ -251,6 +259,7 @@ describe('Checkout', () => {
       firstRequest,
       firstKey,
       'fresh-token',
+      2900,
     );
   });
 
@@ -522,7 +531,8 @@ describe('Checkout', () => {
         ],
       },
       expect.any(String),
-      null
+      null,
+      2900,
     );
   });
 
@@ -563,6 +573,62 @@ describe('Checkout', () => {
     expect(submissionKeysMock.markCompleted).toHaveBeenCalledWith(
       '7c82dd0f-9289-4a9e-bf58-05b415d6da48',
     );
+  });
+
+  it('should require another review when the server reports a price change', async () => {
+    const reload = vi.spyOn(cart, 'reloadPrices').mockImplementation(() => {});
+    await reviewDigitalOrder();
+    await submitReviewedOrder();
+    orderResult.error(new HttpErrorResponse({ status: 409, error: { code: 'ORDER_PRICE_CHANGED' } }));
+    await fixture.whenStable();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(element.querySelector('.checkout__review')).toBeNull();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Kwota zamówienia');
+    expect(cart.itemCount()).toBe(1);
+    expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    await continueToReview();
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(orderApiMock.createOrder).toHaveBeenCalledOnce();
+  });
+
+  it('should preserve the cart and warn about a conflicting submission', async () => {
+    await reviewDigitalOrder();
+    await submitReviewedOrder();
+    orderResult.error(new HttpErrorResponse({
+      status: 409, error: { code: 'ORDER_SUBMISSION_CONFLICT' },
+    }));
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('podwójnego zakupu');
+    expect(cart.itemCount()).toBe(1);
+    expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+  });
+
+  it('should restore a guest order only after server confirmation', async () => {
+    const id = '7c82dd0f-9289-4a9e-bf58-05b415d6da48';
+    await reviewDigitalOrder();
+    await submitReviewedOrder();
+    const order: CreateOrderResponse = {
+      id, createdAt: '2026-10-05T12:00:00Z', status: 'new', currency: 'PLN',
+      subtotalInGrosz: 2900, deliveryPriceInGrosz: 0, totalInGrosz: 2900, paymentsEnabled: true,
+    };
+    orderResult.next(order);
+    expect(sessionStorage.setItem).toHaveBeenCalledWith('lilimi.checkout.lastGuestOrder', id);
+    fixture.destroy();
+    fixture = TestBed.createComponent(Checkout);
+    element = fixture.nativeElement;
+    await fixture.whenStable();
+
+    const result = new Subject<CreateOrderResponse>();
+    orderApiMock.getGuestPayment.mockReturnValue(result.asObservable());
+    expect(orderApiMock.getGuestPayment).not.toHaveBeenCalled();
+    element.querySelector<HTMLButtonElement>('button[aria-busy]')!.click();
+    expect(orderApiMock.getGuestPayment).toHaveBeenCalledWith(id);
+    expect(element.querySelector('#checkout-success-title')).toBeNull();
+    result.next(order);
+    await fixture.whenStable();
+    expect(element.textContent).toContain(id);
+    expect(orderApiMock.createOrder).toHaveBeenCalledOnce();
   });
 
   it('should preserve the cart and show an unavailable product error', async () => {

@@ -976,6 +976,8 @@
       "reference": "Numer zamówienia"
     },
     "orderErrors": {
+      "priceChanged": "Kwota zamówienia się zmieniła. Sprawdź aktualną sumę przed ponownym potwierdzeniem.",
+      "submissionConflict": "Nie udało się potwierdzić tej próby zamówienia. Sprawdź pocztę lub historię zamówień, aby uniknąć podwójnego zakupu.",
       "generic": "Nie udało się potwierdzić zamówienia.",
       "connection": "Nie udało się odebrać potwierdzenia. Zamówienie mogło zostać zapisane.",
       "unavailable": "Produkt lub wybrany wariant jest już niedostępny. Wróć do koszyka i sprawdź jego zawartość.",
@@ -1026,6 +1028,8 @@
     "profileLoadFailed": "Nie udało się pobrać zapisanych danych. Możesz wpisać je ręcznie."
   },
   "checkoutPayment": {
+    "restore": "Sprawdź ostatnie zamówienie gościa",
+    "unavailable": "Nie można wznowić płatności za to zamówienie w tej sesji. Sprawdź pocztę.",
     "orderCreated": "Zamówienie zostało zapisane. Płatność nie została jeszcze potwierdzona.",
     "pay": "Przejdź do płatności",
     "starting": "Przygotowujemy płatność…",

@@ -45,6 +45,7 @@ public class OrderController {
   public ResponseEntity<CreateOrderResponse> createOrder(
     @RequestHeader("Idempotency-Key") UUID idempotencyKey,
     @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken,
+    @RequestHeader(name = "X-Expected-Total-In-Grosz", required = false) Long expectedTotal,
     @Valid @RequestBody CreateOrderRequest request,
     Authentication authentication,
     HttpServletRequest servletRequest
@@ -62,7 +63,8 @@ public class OrderController {
       accountId,
       servletRequest.getRemoteAddr(),
       guestOwner,
-      turnstileToken
+      turnstileToken,
+      expectedTotal
     );
 
     if (guestSession != null) {

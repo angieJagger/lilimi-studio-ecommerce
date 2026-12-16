@@ -61,6 +61,15 @@ public class OrderService {
     @NotNull @Valid CreateOrderRequest request,
     UUID customerAccountId
   ) {
+    return createOrder(request, customerAccountId, null);
+  }
+
+  @Transactional
+  public Order createOrder(
+    @NotNull @Valid CreateOrderRequest request,
+    UUID customerAccountId,
+    Long expectedTotal
+  ) {
     var physicalProducts = lockPhysicalProducts(request.items());
     var pricedItems = pricingService.priceItems(
       request.items(),
@@ -72,12 +81,17 @@ public class OrderService {
       pricedItems
     );
 
-    reserveStock(request.items(), physicalProducts);
-    reserveGarmentStock(pricedItems);
-
     long subtotalInGrosz = pricedItems.stream()
       .mapToLong(PricedOrderItem::lineTotalInGrosz)
       .reduce(0L, Math::addExact);
+
+    long total = Math.addExact(subtotalInGrosz, deliveryQuote.priceInGrosz());
+    if (expectedTotal != null && expectedTotal != total) {
+      throw new OrderPriceChangedException(total);
+    }
+
+    reserveStock(request.items(), physicalProducts);
+    reserveGarmentStock(pricedItems);
 
     var contactRequest = request.contact();
 

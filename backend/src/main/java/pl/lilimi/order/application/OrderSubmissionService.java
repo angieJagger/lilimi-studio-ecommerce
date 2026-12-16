@@ -67,7 +67,7 @@ public class OrderSubmissionService {
     @NotNull UUID idempotencyKey,
     @NotNull @Valid CreateOrderRequest request
   ) {
-    return submitInternal(idempotencyKey, request, null, null, null, null);
+    return submitInternal(idempotencyKey, request, null, null, null, null, null);
   }
 
   @Transactional
@@ -76,7 +76,7 @@ public class OrderSubmissionService {
     @NotNull @Valid CreateOrderRequest request,
     UUID customerAccountId
   ) {
-    return submitInternal(idempotencyKey, request, customerAccountId, null, null, null);
+    return submitInternal(idempotencyKey, request, customerAccountId, null, null, null, null);
   }
 
   @Transactional
@@ -88,18 +88,34 @@ public class OrderSubmissionService {
     UUID guestOwner,
     String turnstileToken
   ) {
+    return submitFromSource(idempotencyKey, request, customerAccountId, source, guestOwner, turnstileToken, null);
+  }
+
+  @Transactional
+  public Order submitFromSource(
+    @NotNull UUID idempotencyKey,
+    @NotNull @Valid CreateOrderRequest request,
+    UUID customerAccountId,
+    @NotBlank String source,
+    UUID guestOwner,
+    String turnstileToken,
+    Long expectedTotal
+  ) {
     if (customerAccountId == null) {
       Objects.requireNonNull(guestOwner, "Guest order submission requires a session owner");
     }
-    return submitInternal(idempotencyKey, request, customerAccountId, source, guestOwner, turnstileToken);
+    return submitInternal(idempotencyKey, request, customerAccountId, source, guestOwner,
+      turnstileToken, expectedTotal);
   }
 
   private Order submitInternal(
     UUID idempotencyKey,
     CreateOrderRequest request,
     UUID customerAccountId,
-    String source, UUID guestOwner,
-    String turnstileToken
+    String source,
+    UUID guestOwner,
+    String turnstileToken,
+    Long expectedTotal
   ) {
     String requestHash = hash(request, CURRENT_HASH_VERSION);
 
@@ -151,10 +167,8 @@ public class OrderSubmissionService {
       turnstileVerifier.verify(turnstileToken, "checkout");
     }
 
-    var order = orderService.createOrder(
-      request,
-      customerAccountId
-    );
+    // Only check new orders. A retry must return the order already committed for this key.
+    var order = orderService.createOrder(request, customerAccountId, expectedTotal);
 
     orderRepository.flush();
 

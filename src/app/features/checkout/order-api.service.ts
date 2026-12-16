@@ -15,14 +15,26 @@ export class OrderApiService {
   private readonly baseUrl = inject(API_BASE_URL);
   private readonly csrf = inject(CsrfService);
 
+  getGuestPayment(orderId: string): Observable<CreateOrderResponse> {
+    return this.http.get<CreateOrderResponse>(
+      `${this.baseUrl}/orders/${encodeURIComponent(orderId)}/guest-payment`,
+      { transferCache: false },
+    );
+  }
+
   createOrder(
     request: CreateOrderRequest,
     idempotencyKey: string,
     turnstileToken?: string | null,
+    expectedTotalInGrosz?: number,
   ): Observable<CreateOrderResponse> {
     const headers: Record<string, string> = {
       'Idempotency-Key': idempotencyKey,
     };
+
+    if (expectedTotalInGrosz !== undefined) {
+      headers['X-Expected-Total-In-Grosz'] = String(expectedTotalInGrosz);
+    }
 
     if (turnstileToken) {
       headers['X-Turnstile-Token'] = turnstileToken;

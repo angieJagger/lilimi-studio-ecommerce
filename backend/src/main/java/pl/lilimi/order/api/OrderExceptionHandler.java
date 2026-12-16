@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.ResponseEntity;
 
 import pl.lilimi.order.application.InvalidOrderDeliveryException;
+import pl.lilimi.order.application.OrderPriceChangedException;
 import pl.lilimi.order.application.OrderProductUnavailableException;
 import pl.lilimi.order.application.OrderSubmissionConflictException;
 import pl.lilimi.order.application.OrderStockLimitException;
@@ -97,6 +98,18 @@ public class OrderExceptionHandler {
       "The request contains malformed JSON or an unsupported value.",
       "ORDER_REQUEST_INVALID"
     );
+  }
+
+  @ExceptionHandler(OrderPriceChangedException.class)
+  public ProblemDetail handlePriceChange(OrderPriceChangedException exception) {
+    var problem = problem(
+      HttpStatus.CONFLICT,
+      "Order total changed",
+      "Review the updated total before submitting the order again.",
+      "ORDER_PRICE_CHANGED"
+    );
+    problem.setProperty("totalInGrosz", exception.getTotalInGrosz());
+    return problem;
   }
 
   @ExceptionHandler(OrderSubmissionConflictException.class)

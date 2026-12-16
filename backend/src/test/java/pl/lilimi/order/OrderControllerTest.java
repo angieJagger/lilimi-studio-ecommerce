@@ -136,6 +136,49 @@ class OrderControllerTest {
   }
 
   @Test
+  void shouldRejectChangedTotalBeforeSavingOrder() throws Exception {
+    long before = orderRepository.count();
+    mockMvc.perform(post("/api/orders")
+        .with(csrf())
+        .header("Idempotency-Key", UUID.randomUUID().toString())
+        .header("X-Expected-Total-In-Grosz", "2800")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(request("pattern-001", "customer@example.com", "{\"kind\":\"digital\"}")))
+      .andExpect(status().isConflict())
+      .andExpect(jsonPath("$.code").value("ORDER_PRICE_CHANGED"))
+      .andExpect(jsonPath("$.totalInGrosz").value(2900));
+
+    assertThat(orderRepository.count()).isEqualTo(before);
+  }
+
+  @Test
+  void shouldReturnExistingOrderOnRetryWithoutRepricingIt() throws Exception {
+    var key = UUID.randomUUID().toString();
+    var body = request("pattern-001", "customer@example.com", "{\"kind\":\"digital\"}");
+    var result = mockMvc.perform(post("/api/orders").with(csrf())
+        .header("Idempotency-Key", key)
+        .header("X-Expected-Total-In-Grosz", "2900")
+        .contentType(MediaType.APPLICATION_JSON).content(body))
+      .andExpect(status().isCreated())
+      .andReturn();
+    var id = JsonMapper.builder().build().readTree(result.getResponse().getContentAsString())
+      .get("id").asText();
+
+    mockMvc.perform(post("/api/orders")
+        .cookie(result.getResponse().getCookie("JSESSIONID"))
+        .with(csrf())
+        .header("Idempotency-Key", key)
+        .header("X-Expected-Total-In-Grosz", "3100")
+        .contentType(MediaType.APPLICATION_JSON).content(body))
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.id").value(id))
+      .andExpect(jsonPath("$.totalInGrosz").value(2900));
+
+    mockMvc.perform(get("/api/orders/{id}/guest-payment", id))
+      .andExpect(status().isNotFound());
+  }
+
+  @Test
   void shouldReturnConflictForUnavailableProduct() throws Exception {
     long ordersBefore = orderRepository.count();
 
