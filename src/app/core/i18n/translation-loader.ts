@@ -1,18 +1,15 @@
 import { Injectable } from '@angular/core';
 import { Translation, TranslocoLoader } from '@jsverse/transloco';
-import { Observable, of, throwError } from 'rxjs';
-
-import pl from './pl.json';
-import en from './en.json';
+import { defer, Observable, throwError } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class TranslationLoader implements TranslocoLoader {
   getTranslation(lang: string): Observable<Translation> {
     switch (lang) {
       case 'pl':
-        return of(pl);
+        return defer(() => import('./pl.json').then(m => m.default));
       case 'en':
-        return of(en);
+        return defer(() => import('./en.json').then(m => m.default));
       default:
         return throwError(() => new Error(`Unsupported language: ${lang}`));
     }
