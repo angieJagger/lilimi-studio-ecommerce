@@ -21,12 +21,15 @@ import { OrderApiService } from './order-api.service';
 import { OrderSubmissionKeyService } from './order-submission-key.service';
 import type { CreateOrderResponse } from './order.model';
 import { provideDisabledTurnstileTesting } from '../../testing/turnstile-testing';
+import { PaymentApiService, type CheckoutSessionResult } from './payment-api.service';
+import { PaymentRedirectService } from './payment-redirect.service';
 
 describe('Checkout', () => {
   let fixture: ComponentFixture<Checkout>;
   let cart: CartService;
   let element: HTMLElement;
   let orderResult: Subject<CreateOrderResponse>;
+  let paymentResult: Subject<CheckoutSessionResult>;
 
   let sessionResult: Subject<CurrentUser | null>;
   let profileResult: Subject<CustomerProfile>;
@@ -56,6 +59,14 @@ describe('Checkout', () => {
   const orderApiMock = {
     createOrder: vi.fn(),
     getGuestPayment: vi.fn(),
+  };
+
+  const paymentApiMock = {
+    startCheckout: vi.fn(),
+  };
+
+  const paymentRedirectMock = {
+    redirect: vi.fn(),
   };
 
   const submissionKeysMock = {
@@ -107,6 +118,12 @@ describe('Checkout', () => {
     submissionKeysMock.getKey.mockResolvedValue('7c82dd0f-9289-4a9e-bf58-05b415d6da48');
     submissionKeysMock.markCompleted.mockReset();
 
+    paymentResult = new Subject<CheckoutSessionResult>();
+
+    paymentApiMock.startCheckout.mockReset().mockReturnValue(paymentResult.asObservable());
+
+    paymentRedirectMock.redirect.mockReset();
+
     await TestBed.configureTestingModule({
       imports: [Checkout, getTranslocoTestingModule()],
       providers: [
@@ -114,13 +131,15 @@ describe('Checkout', () => {
         provideSweatshirtVariantsTesting(),
         provideProductCatalogTesting(),
         { provide: OrderApiService, useValue: orderApiMock },
+        { provide: PaymentApiService, useValue: paymentApiMock },
+        { provide: PaymentRedirectService, useValue: paymentRedirectMock },
         { provide: AuthSessionService, useValue: sessionMock },
         { provide: CustomerProfileApiService, useValue: profileApiMock },
         {
           provide: OrderSubmissionKeyService,
           useValue: submissionKeysMock,
         },
-        provideDisabledTurnstileTesting()
+        provideDisabledTurnstileTesting(),
       ],
     }).compileComponents();
 
@@ -184,6 +203,27 @@ describe('Checkout', () => {
     element.querySelector<HTMLButtonElement>('button[aria-busy]')!.click();
 
     await fixture.whenStable();
+  }
+
+  async function preparePayment(): Promise<HTMLButtonElement> {
+    await reviewDigitalOrder();
+    await submitReviewedOrder();
+
+    orderResult.next({
+      id: '7c82dd0f-9289-4a9e-bf58-05b415d6da48',
+      createdAt: '2026-10-05T12:00:00Z',
+      status: 'new',
+      currency: 'PLN',
+      subtotalInGrosz: 2900,
+      deliveryPriceInGrosz: 0,
+      totalInGrosz: 2900,
+      paymentsEnabled: true,
+    });
+
+    orderResult.complete();
+    await fixture.whenStable();
+
+    return element.querySelector<HTMLButtonElement>('.checkout__actions button')!;
   }
 
   it('should wait for guest verification and submit the Turnstile token', async () => {
@@ -964,5 +1004,203 @@ describe('Checkout', () => {
     expect(element.querySelector('#checkout-success-title')).not.toBeNull();
     expect(element.querySelector('.checkout__actions button')).toBeNull();
     expect(element.textContent).not.toContain('Płatność testowa Stripe');
+    expect(element.textContent).not.toContain('Płatność nie została jeszcze potwierdzona.');
   });
+
+    describe('payment', () => {
+      const orderId = '7c82dd0f-9289-4a9e-bf58-05b415d6da48';
+      const checkoutUrl = 'https://checkout.stripe.com/c/pay/test';
+
+      it('should start payment for the created order', async () => {
+        const button = await preparePayment();
+
+        button.click();
+        await fixture.whenStable();
+
+        expect(paymentApiMock.startCheckout).toHaveBeenCalledExactlyOnceWith(
+          orderId,
+          expect.any(String),
+        );
+
+        expect(button.disabled).toBe(true);
+        expect(button.getAttribute('aria-busy')).toBe('true');
+        expect(button.textContent).toContain('Przygotowujemy płatność');
+      });
+
+      it('should redirect to Stripe for a pending payment', async () => {
+        const button = await preparePayment();
+
+        button.click();
+
+        paymentResult.next({
+          paymentAttemptId: 'attempt-001',
+          status: 'pending',
+          checkoutUrl,
+        });
+
+        paymentResult.complete();
+        await fixture.whenStable();
+
+        expect(paymentRedirectMock.redirect).toHaveBeenCalledExactlyOnceWith(checkoutUrl);
+      });
+
+      it('should prevent duplicate payment requests', async () => {
+        const button = await preparePayment();
+
+        button.click();
+        button.click();
+
+        await fixture.whenStable();
+
+        expect(paymentApiMock.startCheckout).toHaveBeenCalledTimes(1);
+      });
+
+      it('should show confirmation for an already paid order', async () => {
+        const button = await preparePayment();
+
+        button.click();
+
+        paymentResult.next({
+          paymentAttemptId: 'attempt-001',
+          status: 'succeeded',
+          checkoutUrl: null,
+        });
+
+        paymentResult.complete();
+        await fixture.whenStable();
+
+        expect(element.textContent).toContain('Płatność za to zamówienie została już potwierdzona.');
+        expect(element.textContent).not.toContain('Płatność nie została jeszcze potwierdzona.');
+
+        expect(paymentRedirectMock.redirect).not.toHaveBeenCalled();
+        expect(element.querySelector('.checkout__actions button')).toBeNull();
+      });
+
+      it.each(['expired', 'failed'] as const)(
+        'should handle a closed payment with status %s',
+        async (status) => {
+          const button = await preparePayment();
+
+          button.click();
+
+          paymentResult.next({
+            paymentAttemptId: 'attempt-001',
+            status,
+            checkoutUrl: null,
+          });
+
+          paymentResult.complete();
+          await fixture.whenStable();
+
+          expect(element.textContent).toContain(
+            'Ta próba płatności została zakończona lub wygasła.',
+          );
+
+          expect(paymentRedirectMock.redirect).not.toHaveBeenCalled();
+          expect(element.querySelector('.checkout__actions button')).toBeNull();
+        },
+      );
+
+      it.each(['created', 'pending'] as const)(
+        'should display a waiting message for status %s without a checkout URL',
+        async (status) => {
+          const button = await preparePayment();
+
+          button.click();
+
+          paymentResult.next({
+            paymentAttemptId: 'attempt-001',
+            status,
+            checkoutUrl: null,
+          });
+
+          paymentResult.complete();
+          await fixture.whenStable();
+
+          expect(element.textContent).toContain('Oczekujemy na potwierdzenie statusu płatności.');
+
+          expect(paymentRedirectMock.redirect).not.toHaveBeenCalled();
+        },
+      );
+
+      it('should handle a rejected payment redirect', async () => {
+        const button = await preparePayment();
+
+        paymentRedirectMock.redirect.mockImplementation(() => {
+          throw new Error('Invalid Stripe Checkout URL');
+        });
+
+        button.click();
+
+        paymentResult.next({
+          paymentAttemptId: 'attempt-001',
+          status: 'pending',
+          checkoutUrl: 'https://example.com',
+        });
+
+        paymentResult.complete();
+        await fixture.whenStable();
+
+        expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+          'Nie udało się otworzyć płatności.',
+        );
+
+        expect(button.disabled).toBe(false);
+      });
+
+      it('should handle a payment connection error', async () => {
+        const button = await preparePayment();
+
+        button.click();
+
+        paymentResult.error(new HttpErrorResponse({ status: 0 }));
+
+        await fixture.whenStable();
+
+        expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+          'Nie udało się połączyć z serwerem.',
+        );
+
+        expect(button.disabled).toBe(false);
+      });
+
+      it('should handle a payment server error', async () => {
+        const button = await preparePayment();
+
+        button.click();
+
+        paymentResult.error(new HttpErrorResponse({ status: 500 }));
+
+        await fixture.whenStable();
+
+        expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+          'Nie udało się otworzyć płatności.',
+        );
+
+        expect(button.disabled).toBe(false);
+      });
+
+      it('should reuse the payment idempotency key after a connection error', async () => {
+        const button = await preparePayment();
+
+        button.click();
+
+        const firstKey = paymentApiMock.startCheckout.mock.calls[0][1];
+
+        paymentResult.error(new HttpErrorResponse({ status: 0 }));
+
+        await fixture.whenStable();
+
+        paymentResult = new Subject<CheckoutSessionResult>();
+
+        paymentApiMock.startCheckout.mockReturnValue(paymentResult.asObservable());
+
+        button.click();
+        await fixture.whenStable();
+
+        expect(paymentApiMock.startCheckout).toHaveBeenCalledTimes(2);
+
+        expect(paymentApiMock.startCheckout.mock.calls[1][1]).toBe(firstKey);
+      });
+    });
 });

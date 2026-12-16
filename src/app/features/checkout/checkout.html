@@ -10,9 +10,13 @@
           {{ 'checkout.order.successTitle' | transloco }}
         </h2>
 
+        @if (order.paymentsEnabled) {
         <p>
-          <output>{{ 'checkoutPayment.orderCreated' | transloco }}</output>
+          <output>
+            {{ (paymentStatusKey() ?? 'checkoutPayment.orderCreated') | transloco }}
+          </output>
         </p>
+        }
 
         <p>
           <strong>{{ 'checkout.order.reference' | transloco }}:</strong>
@@ -38,10 +42,6 @@
 
         @if (paymentErrorKey(); as errorKey) {
           <p role="alert">{{ errorKey | transloco }}</p>
-        }
-
-        @if (paymentStatusKey(); as statusKey) {
-          <output>{{ statusKey | transloco }}</output>
         }
 
         <div class="checkout__actions">
