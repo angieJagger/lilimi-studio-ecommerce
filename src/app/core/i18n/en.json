@@ -972,6 +972,8 @@
       "reference": "Order reference"
     },
     "orderErrors": {
+      "priceChanged": "Your order total has changed. Check the updated amount before confirming again.",
+      "submissionConflict": "We could not confirm this order attempt. Check your email or order history to avoid placing a duplicate order.",
       "generic": "Could not confirm your order.",
       "connection": "Could not receive confirmation. Your order may have been saved.",
       "unavailable": "A product or selected variant is no longer available. Return to your cart and review its contents.",
@@ -1023,6 +1025,8 @@
     "profileLoadFailed": "Your saved details could not be loaded. You can enter them manually."
   },
   "checkoutPayment": {
+    "restore": "Check your last guest order",
+    "unavailable": "Payment for this order cannot be resumed in this session. Check your email.",
     "orderCreated": "Your order has been saved. Payment has not been confirmed yet.",
     "pay": "Continue to payment",
     "starting": "Preparing your payment…",

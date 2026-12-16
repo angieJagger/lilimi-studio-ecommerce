@@ -45,6 +45,14 @@ describe('OrderApiService', () => {
     http.verify();
   });
 
+  it('should fetch the guest order without using the SSR transfer cache', () => {
+    service.getGuestPayment('order-id').subscribe();
+    const pending = http.expectOne('/api/orders/order-id/guest-payment');
+    expect(pending.request.method).toBe('GET');
+    expect(pending.request.transferCache).toBe(false);
+    pending.flush({});
+  });
+
   it('should post the order and return its confirmation', () => {
     const response: CreateOrderResponse = {
       id: '7c82dd0f-9289-4a9e-bf58-05b415d6da48',
@@ -58,7 +66,7 @@ describe('OrderApiService', () => {
 
     let received: CreateOrderResponse | undefined;
 
-    service.createOrder(request, idempotencyKey, 'test-checkout-token').subscribe((value) => {
+    service.createOrder(request, idempotencyKey, 'test-checkout-token', 2900).subscribe((value) => {
       received = value;
     });
 
@@ -75,6 +83,7 @@ describe('OrderApiService', () => {
 
     expect(pending.request.method).toBe('POST');
     expect(pending.request.headers.get('Idempotency-Key')).toBe(idempotencyKey);
+    expect(pending.request.headers.get('X-Expected-Total-In-Grosz')).toBe('2900');
     expect(pending.request.headers.get('X-Turnstile-Token')).toBe('test-checkout-token');
     expect(pending.request.body).toEqual(request);
 
