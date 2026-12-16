@@ -4,38 +4,6 @@
   flex-direction: column;
 }
 
-.hero {
-  padding-bottom: clamp(24px, 3vw, 40px);
-}
-.hero__video {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: #151619;
-}
-.hero__video::after {
-  content: '';
-  display: none;
-}
-.hero__video-media {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity 450ms ease;
-}
-.hero__video-media--hidden {
-  opacity: 0;
-}
-.hero__container {
-  width: calc(100% - 40px);
-  margin-inline: auto;
-  padding-block: 32px 0;
-}
-.hero__copy {
-  min-width: 0;
-}
-.hero__eyebrow,
 .featured__eyebrow {
   font-size: 10px;
   letter-spacing: 0.15em;
@@ -43,118 +11,7 @@
   color: var(--brand-primary);
   margin: 0 0 24px;
 }
-.hero .heading-1 {
-  font-size: clamp(2.1rem, 3.5vw, 3.125rem);
-  font-weight: 750;
-  line-height: 1.13;
-  letter-spacing: -0.035em;
-}
-.hero .heading-1 span {
-  color: var(--brand-primary);
-}
-.hero__description {
-  color: #30283d;
-  font-weight: 500;
-  font-size: 14px;
-  line-height: 1.85;
-  margin: 27px 0 32px;
-}
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px;
-}
-/*
- * From desktop width the film is a 16:9 stage no wider than the site container, with the text laid
- * over it: headline top-left, buttons bottom-left, away from the film's centred captions. The film
- * is dark throughout, so the text is light. Below that width the film is a normal block above the
- * text. The stage's fixed aspect ratio and width cap keep large screens and TVs from stretching or
- * cropping the film.
- */
-@media (min-width: 64rem) {
-  .hero {
-    padding-top: clamp(16px, 2vw, 32px);
-  }
-  .hero__stage {
-    position: relative;
-    isolation: isolate;
-    width: min(calc(100% - 80px), 1152px, max(56rem, calc((100svh - 9rem) * 16 / 9)));
-    aspect-ratio: 16 / 9;
-    margin-inline: auto;
-    overflow: hidden;
-    border-radius: 24px;
-    background: #151619;
-    box-shadow: 0 18px 48px -16px rgb(69 49 81 / 45%);
-    container-type: inline-size;
-  }
-  .hero__video {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    aspect-ratio: auto;
-  }
-  .hero__video::after {
-    display: block;
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, rgb(21 14 40 / 72%) 0%, rgb(21 14 40 / 0%) 58%),
-      linear-gradient(0deg, rgb(21 14 40 / 55%) 0%, rgb(21 14 40 / 0%) 30%);
-  }
-  .hero__container {
-    position: absolute;
-    inset: 0;
-    width: auto;
-    margin: 0;
-    padding: clamp(28px, 3.4vw, 52px);
-  }
-  .hero__copy {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 24px;
-    width: min(100%, 52%);
-    height: 100%;
-  }
-  /* Type scales with the stage (cqw), so the layout keeps the same proportions as the film. */
-  .hero .heading-1 {
-    font-size: clamp(1.5rem, 3.7cqw, 3.125rem);
-  }
-  .hero__eyebrow {
-    margin-bottom: clamp(10px, 1.4cqw, 18px);
-  }
-  .hero__description {
-    max-width: 43ch;
-    margin: 0 0 clamp(12px, 1.4cqw, 18px);
-    font-size: clamp(0.75rem, 1.25cqw, 0.875rem);
-  }
-  .hero__actions {
-    justify-content: flex-start;
-  }
-  .hero .hero__eyebrow {
-    color: #e5d5f8;
-  }
-  .hero .heading-1 {
-    color: #fff;
-  }
-  .hero .heading-1 span {
-    color: #cdb4f6;
-  }
-  .hero .hero__description {
-    color: #f1eafb;
-  }
-  .hero .button--primary,
-  .hero .button--primary:hover {
-    background: #f4ecfc;
-    color: #382b49;
-  }
-  .hero .button--secondary,
-  .hero .button--secondary:hover {
-    background-color: rgb(255 255 255 / 12%);
-    color: #fff;
-  }
-}
+
 .offer,
 .featured {
   padding-block: clamp(42px, 5vw, 70px);
@@ -359,9 +216,7 @@
   outline-offset: 5px;
 }
 @media (min-width: 48rem) {
-  .projects__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  .projects__grid,
   .featured__products {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -375,10 +230,6 @@
 @media (max-width: 47.999rem) {
   .offer > .container {
     padding-top: 32px;
-  }
-  .hero__actions .button {
-    font-size: 12px;
-    padding-inline: 17px;
   }
   .featured__title-row h2 {
     font-size: 29px;
