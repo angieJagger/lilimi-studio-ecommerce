@@ -27,6 +27,7 @@ import type { CustomerProfile } from '../../core/customer/customer-profile.model
 import { OrderApiService } from './order-api.service';
 import { OrderSubmissionKeyService } from './order-submission-key.service';
 import { PaymentApiService } from './payment-api.service';
+import { PaymentRedirectService } from './payment-redirect.service';
 import { TurnstileWidget, type TurnstileState } from '../../core/turnstile/turnstile-widget';
 
 @Component({
@@ -63,6 +64,7 @@ export class Checkout {
   protected readonly orderStockLimit = signal<{ max: number; productName: string } | null>(null);
 
   private readonly paymentApi = inject(PaymentApiService);
+  private readonly paymentRedirect = inject(PaymentRedirectService);
   private paymentKey: string | null = null;
 
   protected readonly isStartingPayment = signal(false);
@@ -518,19 +520,7 @@ export class Checkout {
           }
 
           try {
-            const url = new URL(result.checkoutUrl);
-
-            if (
-              url.protocol !== 'https:' ||
-              url.hostname !== 'checkout.stripe.com' ||
-              url.username !== '' ||
-              url.password !== '' ||
-              (url.port !== '' && url.port !== '443')
-            ) {
-              throw new Error('Invalid checkout URL');
-            }
-
-            window.location.assign(url.href);
+            this.paymentRedirect.redirect(result.checkoutUrl);
           } catch {
             this.paymentErrorKey.set('checkoutPayment.error');
           }
