@@ -34,51 +34,11 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client,
   },
   {
-    path: 'pl/admin/orders',
+    path: 'pl/admin/**',
     renderMode: RenderMode.Client,
   },
   {
-    path: 'en/admin/orders',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'pl/admin/orders/:id',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'en/admin/orders/:id',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'pl/admin/inquiries',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'en/admin/inquiries',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'pl/admin/inquiries/:id',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'en/admin/inquiries/:id',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'pl/admin/products',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'en/admin/products',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'pl/admin/products/:id/edit',
-    renderMode: RenderMode.Client,
-  },
-  {
-    path: 'en/admin/products/:id/edit',
+    path: 'en/admin/**',
     renderMode: RenderMode.Client,
   },
   {
