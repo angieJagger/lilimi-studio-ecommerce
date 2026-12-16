@@ -1,0 +1,44 @@
+<section class="hero">
+  <div class="hero__stage">
+    <div class="hero__video" aria-hidden="true">
+      <video #heroVideo class="hero__video-media" [class.hero__video-media--hidden]="restarting()"
+        poster="/images/lilimi-hero-poster.jpg" width="1280" height="720" muted playsinline preload="auto" tabindex="-1"
+        (ended)="scheduleReplay()">
+        <source src="/images/lilimi-hero.webm" type="video/webm" />
+        <source src="/images/lilimi-hero.mp4" type="video/mp4" />
+      </video>
+    </div>
+
+    <div class="hero__container">
+      <div class="hero__copy">
+        <div class="hero__text">
+          <p class="hero__eyebrow">
+            {{ 'home.hero.eyebrow' | transloco }}
+          </p>
+
+          <h1 class="heading-1">
+            {{ 'home.hero.lead' | transloco }}<br /><span>{{
+              'home.hero.highlight' | transloco
+              }}</span><br />{{ 'home.hero.closing' | transloco }}
+          </h1>
+        </div>
+
+        <div class="hero__bottom">
+          <p class="hero__description">
+            {{ 'home.hero.description' | transloco }}
+          </p>
+
+          <div class="hero__actions">
+            <a class="button button--primary" [routerLink]="['/', transloco.getActiveLang(), 'project-inquiry']">
+              {{ 'home.hero.requestProject' | transloco }}
+            </a>
+
+            <a class="button button--secondary" [routerLink]="['/', transloco.getActiveLang(), 'services']">
+              {{ 'home.hero.viewOffer' | transloco }}
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
