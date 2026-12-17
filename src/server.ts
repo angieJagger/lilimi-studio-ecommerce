@@ -6,7 +6,9 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { basename, join } from 'node:path';
+import { createServerErrorPageHandler } from './server-error-page';
 import { getStaticAssetCacheControl } from './static-asset-cache';
+import { isStaticAssetPath } from './static-asset-path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 const app = express();
@@ -23,6 +25,19 @@ app.use(
 );
 
 /**
+ * Missing files (e.g. an old image address) get a plain 404 instead of a rendered page.
+ */
+app.use((req, res, next) => {
+  if (isStaticAssetPath(req.path)) {
+    res.status(404).setHeader('Cache-Control', 'no-store');
+    res.type('text/plain').send('Not Found');
+    return;
+  }
+
+  next();
+});
+
+/**
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
@@ -31,6 +46,11 @@ app.use((req, res, next) => {
     .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
     .catch(next);
 });
+
+/**
+ * Rendering errors get the static 500 page instead of Express's default error text.
+ */
+app.use(createServerErrorPageHandler(join(browserDistFolder, 'errors/500.html')));
 
 /**
  * Start the server if this module is the main entry point, or it is ran via PM2.

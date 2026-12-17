@@ -1,4 +1,6 @@
+import { RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Meta } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -15,6 +17,7 @@ import { testSweatshirtVariants } from '../../../testing/sweatshirt-variants-tes
 
 describe('ProductDetail', () => {
   let harness: RouterTestingHarness;
+  let responseInit: ResponseInit;
 
     const apiProducts: readonly ProductApiResponse[] = [
       {
@@ -68,9 +71,12 @@ describe('ProductDetail', () => {
       };
 
   beforeEach(async () => {
+    responseInit = {};
+
     await TestBed.configureTestingModule({
       imports: [ProductDetail, getTranslocoTestingModule()],
       providers: [
+        { provide: RESPONSE_INIT, useValue: responseInit },
         provideRouter([
           {
             path: 'pl/products/:slug',
@@ -84,6 +90,10 @@ describe('ProductDetail', () => {
             getVariants: vi.fn(() => of(testSweatshirtVariants)),
             checkQuantity: vi.fn(() => of(null)),
             getProduct: (slug: string) => {
+              if (slug === 'backend-down') {
+                return throwError(() => new HttpErrorResponse({ status: 0 }));
+              }
+
               const product = apiProducts.find((item) => item.slug === slug);
 
               return product
@@ -187,6 +197,31 @@ describe('ProductDetail', () => {
     expect(element.querySelector('.product-detail__overview')).toBeNull();
 
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/pl/products');
+  });
+
+  it('should answer with 404 and noindex for an unknown product', async () => {
+    await harness.navigateByUrl('/pl/products/unknown-product', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBe(404);
+    expect(TestBed.inject(Meta).getTag("name='robots'")?.content).toBe('noindex');
+  });
+
+  it('should answer with 503, not 404, when the backend is unavailable', async () => {
+    await harness.navigateByUrl('/pl/products/backend-down', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBe(503);
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(harness.routeNativeElement?.textContent).not.toContain('Nie znaleziono produktu');
+  });
+
+  it('should keep an existing product indexable', async () => {
+    await harness.navigateByUrl('/pl/products/forest-dragon', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBeUndefined();
+    expect(TestBed.inject(Meta).getTag("name='robots'")).toBeNull();
   });
 
   it('should show file formats and other embroidery patterns', async () => {

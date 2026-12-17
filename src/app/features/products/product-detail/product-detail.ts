@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
@@ -23,6 +23,7 @@ import { ProductApiService } from '../product-api.service';
 import { mapApiProductToProduct } from '../product-api.mapper';
 import type { Product } from '../product.model';
 import { productDetailFields } from '../product-details.model';
+import { injectErrorResponse } from '../../errors/error-response';
 
 type ProductDetailState =
   | { status: 'loading' }
@@ -88,6 +89,21 @@ export class ProductDetail {
     ),
     { initialValue: { status: 'loading' } as ProductDetailState },
   );
+
+  private readonly errorResponse = injectErrorResponse();
+  // A missing product answers with HTTP 404; an unavailable backend with 503, so search
+  // engines retry later instead of dropping the product. Both stay out of search results.
+  private readonly errorStatus = effect(() => {
+    const status = this.detailState().status;
+
+    if (status === 'not-found') {
+      this.errorResponse.mark(404);
+    } else if (status === 'error') {
+      this.errorResponse.mark(503);
+    } else {
+      this.errorResponse.clear();
+    }
+  });
 
   private readonly activeLanguage = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
