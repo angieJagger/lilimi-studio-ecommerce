@@ -72,6 +72,7 @@ services:
       - "${HTTP_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/errors:/srv/errors:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

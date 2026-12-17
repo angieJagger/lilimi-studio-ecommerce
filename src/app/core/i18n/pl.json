@@ -1464,5 +1464,31 @@
     "unavailable": "Nie udało się uruchomić weryfikacji. Spróbuj ponownie.",
     "retry": "Ponów weryfikację",
     "rejected": "Weryfikacja wygasła lub nie powiodła się. Spróbuj ponownie."
+  },
+  "errors": {
+    "unavailable": {
+      "documentTitle": "Strona chwilowo niedostępna | Lilimi Studio",
+      "label": "Błąd 503 · Usługa niedostępna",
+      "title": "Strona jest chwilowo niedostępna.",
+      "description": "Spróbuj ponownie za kilka minut. Jeśli problem będzie się powtarzał, skontaktuj się z nami.",
+      "primary": "Spróbuj ponownie",
+      "secondary": "Napisz do nas"
+    },
+    "forbidden": {
+      "documentTitle": "Brak dostępu | Lilimi Studio",
+      "label": "Błąd 403 · Brak dostępu",
+      "title": "Ta strona wymaga dostępu.",
+      "description": "Nie masz uprawnień do tej strony. Zaloguj się na właściwe konto albo wróć na stronę główną.",
+      "primary": "Zaloguj się",
+      "secondary": "Strona główna"
+    },
+    "notFound": {
+      "documentTitle": "Nie znaleziono strony | Lilimi Studio",
+      "label": "Błąd 404 · Nie znaleziono",
+      "title": "Nie znaleźliśmy tej strony.",
+      "description": "Adres mógł się zmienić albo strona została usunięta. Wróć na start albo zajrzyj do oferty.",
+      "primary": "Wróć na stronę główną",
+      "secondary": "Zobacz usługi"
+    }
   }
 }

@@ -1,7 +1,15 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 import { languageResolver } from './core/i18n/language.resolver';
 import { ShopLayout } from './layout/shop-layout/shop-layout';
 import { adminGuard } from './core/auth/admin.guard';
+import { errorPageTitle } from './features/errors/error-page/error-page';
+
+const notFoundRoute: Route = {
+  path: '**',
+  loadComponent: () => import('./features/errors/error-page/error-page').then((m) => m.ErrorPage),
+  data: { errorCode: 404 },
+  title: errorPageTitle(404),
+};
 
 const shopRoutes: Routes = [
   {
@@ -176,6 +184,21 @@ const shopRoutes: Routes = [
     path: 'checkout',
     loadComponent: () => import('./features/checkout/checkout').then((m) => m.Checkout),
   },
+  {
+    // Shown by adminGuard (without changing the address) to signed-in users without access.
+    path: '403',
+    loadComponent: () => import('./features/errors/error-page/error-page').then((m) => m.ErrorPage),
+    data: { errorCode: 403 },
+    title: errorPageTitle(403),
+  },
+  {
+    // Shown by adminGuard (without changing the address) when the session cannot be checked.
+    path: '503',
+    loadComponent: () => import('./features/errors/error-page/error-page').then((m) => m.ErrorPage),
+    data: { errorCode: 503 },
+    title: errorPageTitle(503),
+  },
+  notFoundRoute,
 ];
 
 export const routes: Routes = [
@@ -197,5 +220,13 @@ export const routes: Routes = [
     data: { language: 'en' },
     resolve: { translations: languageResolver },
     children: shopRoutes,
+  },
+  {
+    // Addresses without a language prefix show the Polish 404 page.
+    path: '**',
+    component: ShopLayout,
+    data: { language: 'pl' },
+    resolve: { translations: languageResolver },
+    children: [notFoundRoute],
   },
 ];

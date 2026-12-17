@@ -1461,5 +1461,31 @@
     "unavailable": "Verification could not be started. Please try again.",
     "retry": "Retry verification",
     "rejected": "Verification expired or failed. Please try again."
+  },
+  "errors": {
+    "unavailable": {
+      "documentTitle": "Temporarily unavailable | Lilimi Studio",
+      "label": "Error 503 · Service unavailable",
+      "title": "The site is temporarily unavailable.",
+      "description": "Please try again in a few minutes. If the problem persists, contact us.",
+      "primary": "Try again",
+      "secondary": "Contact us"
+    },
+    "forbidden": {
+      "documentTitle": "Access denied | Lilimi Studio",
+      "label": "Error 403 · Access denied",
+      "title": "This page requires access.",
+      "description": "You don't have permission to view this page. Sign in with the right account or go back to the homepage.",
+      "primary": "Sign in",
+      "secondary": "Homepage"
+    },
+    "notFound": {
+      "documentTitle": "Page not found | Lilimi Studio",
+      "label": "Error 404 · Not found",
+      "title": "We couldn't find this page.",
+      "description": "The address may have changed or the page has been removed. Go back to the start or browse our services.",
+      "primary": "Back to the homepage",
+      "secondary": "See services"
+    }
   }
 }
