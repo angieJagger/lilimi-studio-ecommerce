@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { getTranslocoTestingModule } from '../../../testing/transloco-testing';
 import { HomeHero } from './home-hero';
 
@@ -13,90 +13,30 @@ describe('HomeHero', () => {
       providers: [provideRouter([])],
     }).compileComponents();
 
-    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
-      matches: false,
-    }));
-
-    vi.spyOn(HTMLMediaElement.prototype, 'play')
-      .mockResolvedValue(undefined);
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  async function renderHero(): Promise<HTMLVideoElement> {
     fixture = TestBed.createComponent(HomeHero);
     fixture.detectChanges();
     await fixture.whenStable();
+  });
 
-    return fixture.nativeElement.querySelector('video');
-  }
-
-  it('should create the component', async () => {
-    await renderHero();
-
+  it('should create the component', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should start video playback after rendering', async () => {
-    const video = await renderHero();
+  it('should show the animated film instead of a video', () => {
+    const media: HTMLElement = fixture.nativeElement.querySelector('.hero__video');
 
-    expect(video.play).toHaveBeenCalledTimes(1);
+    expect(media.querySelector('app-hero-animation')).not.toBeNull();
+    expect(media.querySelector('video')).toBeNull();
   });
 
-  it('should show the closing frame when reduced motion is preferred', async () => {
-    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
-      matches: true,
-    }));
+  it('should link the actions to the project inquiry and the services', () => {
+    const links: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('.hero__actions a'),
+    );
 
-    const video = await renderHero();
-
-    Object.defineProperty(video, 'duration', {
-      configurable: true,
-      value: 10,
-    });
-
-    video.dispatchEvent(new Event('loadedmetadata'));
-
-    expect(video.play).not.toHaveBeenCalled();
-    expect(video.currentTime).toBe(10);
-  });
-
-  it('should fade out and replay the video after the closing frame delay', async () => {
-    const video = await renderHero();
-
-    vi.useFakeTimers();
-
-    video.currentTime = 10;
-    video.dispatchEvent(new Event('ended'));
-
-    vi.advanceTimersByTime(6000);
-    fixture.detectChanges();
-
-    expect(video.classList.contains('hero__video-media--hidden')).toBe(true);
-    expect(video.play).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(450);
-    fixture.detectChanges();
-
-    expect(video.currentTime).toBe(0);
-    expect(video.play).toHaveBeenCalledTimes(2);
-    expect(video.classList.contains('hero__video-media--hidden')).toBe(false);
-  });
-
-  it('should cancel pending replay when destroyed', async () => {
-    const video = await renderHero();
-
-    vi.useFakeTimers();
-
-    video.dispatchEvent(new Event('ended'));
-    fixture.destroy();
-
-    vi.advanceTimersByTime(6450);
-
-    expect(video.play).toHaveBeenCalledTimes(1);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/pl/project-inquiry',
+      '/pl/services',
+    ]);
   });
 });

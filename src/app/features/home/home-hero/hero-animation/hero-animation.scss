@@ -1,0 +1,208 @@
+// Hero film recreated in HTML/CSS: frame, scene 1 (tablet) and scene 7 (closing board). Sizes are in
+// cqw, so the film scales with its container. Movement comes from hero-timeline.ts: every element with
+// data-a="…" is animated by HeroPlayer (Web Animations API). Scenes 2–6 live in ./scenes.
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lh {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #151619;
+}
+
+.film,
+.lay,
+.wash,
+.grain {
+  position: absolute;
+  inset: 0;
+}
+
+.sc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+// The first loop starts sharp (no fade-in); later loops fade in after the fade-out.
+.film.first {
+  opacity: 1 !important;
+}
+
+img {
+  display: block;
+}
+
+.hand,
+.hf,
+.tl-sym {
+  position: absolute;
+}
+
+// Scene 7 lies over scene 6 (z-index, because scene 6 is a separate component).
+.s7 {
+  z-index: 2;
+}
+
+.wash {
+  z-index: 3;
+}
+
+.s7c {
+  z-index: 5;
+}
+
+.grain {
+  z-index: 6;
+}
+
+// ---------- 1. tablet on the table ----------
+.s1-env {
+  transform-origin: 50% 43%;
+}
+
+.s1-back,
+.s1-table {
+  position: absolute;
+  inset: 0 0 29.86%;
+  background: url(/images/hero/env-back.webp) 0 0 / 100% 100%;
+}
+
+.s1-table {
+  inset: 70.14% 0 0;
+  background-image: url(/images/hero/env-table.webp);
+}
+
+.s1-dev {
+  position: absolute;
+  inset: 0;
+  perspective: 124.8cqw;
+}
+
+.tab {
+  position: absolute;
+  left: 24.531%;
+  top: 22.335%;
+  width: 51.25%;
+  height: 62.274%;
+}
+
+.tab-refl {
+  position: absolute;
+  inset: 99.4% -0.4% auto;
+  height: 48%;
+  background: linear-gradient(#3d3852, #1d2341 2.2%, #141b33 9%, #161f38 40%, #182240);
+  mask-image: linear-gradient(90deg, #0000, #000 2.2% 97.8%, #0000);
+}
+
+.tab-body {
+  position: absolute;
+  inset: 0;
+  border-radius: 3.7% / 5.4%;
+  background: #020105;
+  box-shadow:
+    inset 0 0 0 0.1cqw #23202f,
+    inset 0 0 0 0.22cqw #0b0a10,
+    inset 0 -0.18cqw 0.12cqw #968cbe73;
+}
+
+.tab-contact {
+  position: absolute;
+  top: -1.5%;
+  height: 1.9%;
+  background: linear-gradient(#0e0a1400, #0e0a1480 40%, #08060cf2);
+  mask-image: linear-gradient(90deg, #0000, #000 8% 92%, #0000);
+}
+
+.tab-logo {
+  position: absolute;
+  inset: 0;
+}
+
+.tl-sym {
+  left: 34.56%;
+  top: 25.17%;
+  width: 31.45%;
+  filter: drop-shadow(0 0 1.2cqw #8c50ff80);
+}
+
+.tl-name,
+.tl-tag {
+  position: absolute;
+  inset: 66.98% 0 auto 0.96%;
+  text-align: center;
+  font-weight: 600;
+  font-size: 2.92cqw;
+  line-height: 1;
+  color: #f4f2fa;
+  white-space: pre;
+}
+
+.tl-tag {
+  inset: 76.46% 0 auto 0.6%;
+  font-size: 0.633cqw;
+  letter-spacing: 0.45em;
+  color: #b7b1ca;
+}
+
+// ---------- 7. closing frame ----------
+.s7 {
+  background:
+    radial-gradient(42% 42% at 68% 49%, #7a5ce66b, #0000 72%),
+    linear-gradient(0deg, #0c06288c, #0c062800 38%),
+    linear-gradient(90deg, #4720b6, #3d1b9e 30%, #331784 55%, #1d0f55 82%, #120a38);
+}
+
+.wash {
+  background: #bea5e6;
+}
+
+.s7-logo {
+  position: absolute;
+  left: 51%;
+  top: 47%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+}
+
+.s7-logo img {
+  width: 6.6cqw;
+  height: auto;
+  filter: drop-shadow(0 0 0.8cqw #966eff59);
+}
+
+.s7-logo span,
+.s7-tag {
+  font-weight: 500;
+  font-size: 5.27cqw;
+  line-height: 1;
+  color: #f6f3ff;
+  letter-spacing: -0.012em;
+}
+
+.s7-tag {
+  position: absolute;
+  left: 51.5%;
+  top: 57.6%;
+  translate: 0 -50%;
+  font-weight: 600;
+  font-size: 1.28cqw;
+  letter-spacing: 0.45em;
+  color: #c4baf5c7;
+  white-space: pre;
+}
+
+.grain {
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background: url(/images/hero/grain.svg);
+}
