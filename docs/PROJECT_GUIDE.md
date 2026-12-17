@@ -6,7 +6,7 @@ I am building Lilimi Studio for my own planned business. The studio offers UX/UI
 
 I develop both the Angular frontend and Spring Boot backend, including database migrations, integration tests, administrator tools, and deployment on AWS.
 
-Angular 22 · Java 21 · Spring Boot 4 · PostgreSQL 17
+Angular 22 · Java 25 · Spring Boot 4 · PostgreSQL 17
 
 [Project overview](../README.md) | [Features](#what-works-today) | [Engineering decisions](#engineering-decisions) | [Architecture](#architecture) | [Run locally](#run-locally) | [API](#api) | [Verification](#verification) | [Deployment](#deployment) | [Next milestones](#next-milestones)
 
@@ -258,7 +258,7 @@ flowchart LR
 | Area | Tools |
 | --- | --- |
 | Frontend | Angular 22, TypeScript, signals, Signal Forms, RxJS, SCSS, Transloco, Angular SSR |
-| Backend | Java 21, Spring Boot 4.1.1, Spring Security, Spring Data JPA, Hibernate, Maven |
+| Backend | Java 25, Spring Boot 4.1.2, Spring Security, Spring Data JPA, Hibernate, Maven |
 | Database | PostgreSQL 17, Flyway |
 | Tests | Vitest, Angular TestBed, JUnit, MockMvc, Testcontainers |
 | Deployment | AWS Lightsail, Docker Compose, Caddy, HTTPS |
@@ -302,7 +302,7 @@ backend/
 
 ## Run locally
 
-For development with separate frontend and backend processes, install **Node.js 24, npm, JDK 21, and Docker with Linux containers**. Use a current Node.js 24 patch release satisfying the Angular engine requirement (`^24.15.0` for the locked Angular build package). The root `package.json` records the npm version.
+For development with separate frontend and backend processes, install **Node.js 24, npm, JDK 25, and Docker with Linux containers**. Use a current Node.js 24 patch release satisfying the Angular engine requirement (`^24.15.0` for the locked Angular build package). The root `package.json` records the npm version.
 
 Alternatively, [run the complete stack through Docker Compose](#6-run-the-complete-stack-through-docker-compose); that variant requires Docker with Compose, without host Node.js or JDK installations. The two variants use separate database volumes.
 
@@ -334,7 +334,7 @@ The example local backend configuration already points to Mailpit and generates 
 
 ### 2. Start the backend
 
-From `backend`, confirm that Maven uses JDK 21. Check the first command before starting the application:
+From `backend`, confirm that Maven uses JDK 25. Check the first command before starting the application:
 
 ```powershell
 .\mvnw.cmd -version

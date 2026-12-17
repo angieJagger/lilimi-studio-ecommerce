@@ -35,7 +35,7 @@ I am building Lilimi Studio for my own planned business. I design the interface 
 | Area | Stack |
 | --- | --- |
 | Frontend | Angular 22, TypeScript, signals, RxJS, SCSS, Transloco, SSR |
-| Backend | Java 21, Spring Boot 4, Spring Security, Spring Data JPA |
+| Backend | Java 25, Spring Boot 4, Spring Security, Spring Data JPA |
 | Database | PostgreSQL 17, Flyway |
 | Testing | Vitest, Angular TestBed, JUnit, MockMvc, Testcontainers |
 | Delivery | GitHub Actions, Docker Compose, GHCR, AWS Lightsail, Caddy |
@@ -75,7 +75,7 @@ A resend form accepts the order reference and checkout email, returning the same
 
 ## Run locally
 
-Prerequisites: Node.js 24, npm, JDK 21 and Docker with Linux containers.
+Prerequisites: Node.js 24, npm, JDK 25 and Docker with Linux containers.
 
 For development, run Angular and Spring Boot separately with PostgreSQL and Mailpit. The technical guide includes first-time configuration, startup commands and local Stripe testing:
 
