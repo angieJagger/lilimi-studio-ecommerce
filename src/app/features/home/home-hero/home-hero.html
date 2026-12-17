@@ -1,12 +1,7 @@
 <section class="hero">
   <div class="hero__stage">
     <div class="hero__video" aria-hidden="true">
-      <video #heroVideo class="hero__video-media" [class.hero__video-media--hidden]="restarting()"
-        poster="/images/lilimi-hero-poster.jpg" width="1280" height="720" muted playsinline preload="auto" tabindex="-1"
-        (ended)="scheduleReplay()">
-        <source src="/images/lilimi-hero.webm" type="video/webm" />
-        <source src="/images/lilimi-hero.mp4" type="video/mp4" />
-      </video>
+      <app-hero-animation />
     </div>
 
     <div class="hero__container">
