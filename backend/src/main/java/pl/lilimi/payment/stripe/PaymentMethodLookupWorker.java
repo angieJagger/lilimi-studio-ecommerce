@@ -13,12 +13,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import pl.lilimi.order.persistence.OrderRepository;
 import pl.lilimi.payment.domain.PaymentAttempt;
-import pl.lilimi.payment.domain.PaymentAttemptStatus;
+import pl.lilimi.payment.domain.PaymentMethodLookupPolicy;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
 
 import java.time.Clock;
-import java.time.Duration;
-import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 @Component
 @ConditionalOnProperty(
@@ -31,19 +31,10 @@ public class PaymentMethodLookupWorker {
   private static final Logger log =
     LoggerFactory.getLogger(PaymentMethodLookupWorker.class);
 
-  private static final List<Duration> RETRY_DELAYS = List.of(
-    Duration.ofMinutes(1),
-    Duration.ofMinutes(5),
-    Duration.ofMinutes(15),
-    Duration.ofHours(1),
-    Duration.ofHours(24)
-  );
-
   private final PaymentAttemptRepository attempts;
   private final StripePaymentMethodGateway gateway;
   private final Clock clock;
   private final TransactionTemplate transaction;
-
   private final OrderRepository orders;
 
   public PaymentMethodLookupWorker(
@@ -56,12 +47,32 @@ public class PaymentMethodLookupWorker {
     this.attempts = attempts;
     this.gateway = gateway;
     this.clock = clock;
+    this.orders = orders;
 
     this.transaction = new TransactionTemplate(transactionManager);
     this.transaction.setPropagationBehavior(
       TransactionDefinition.PROPAGATION_REQUIRES_NEW
     );
-    this.orders = orders;
+  }
+
+  private void updateIfCurrent(
+    PaymentAttempt snapshot,
+    Consumer<PaymentAttempt> update
+  ) {
+    transaction.executeWithoutResult(_ -> {
+      // Acquire locks in the same order as the Stripe webhook.
+      orders.findByIdForUpdate(snapshot.getOrderId())
+        .orElseThrow();
+
+      var current = attempts.findByIdForUpdate(snapshot.getId())
+        .orElseThrow();
+
+      if (!canUpdate(current, snapshot)) {
+        return;
+      }
+
+      update.accept(current);
+    });
   }
 
   private void process(PaymentAttempt snapshot) {
@@ -71,55 +82,39 @@ public class PaymentMethodLookupWorker {
       // No database transaction is held during the Stripe request.
       method = gateway.fetch(snapshot);
     } catch (StripeException | RuntimeException exception) {
-      recordFailure(snapshot);
+      recordFailure(snapshot, exception);
       return;
     }
 
-    transaction.executeWithoutResult(status -> {
-      // Lock order matches the webhook: order first, payment second.
-      orders.findByIdForUpdate(snapshot.getOrderId())
-        .orElseThrow();
-
-      var current = attempts.findByIdForUpdate(snapshot.getId())
-        .orElseThrow();
-
-      if (!canUpdate(current, snapshot)) {
-        return;
-      }
-
+    updateIfCurrent(snapshot, current -> {
       current.recordPaymentMethodType(method);
       attempts.saveAndFlush(current);
     });
   }
 
-  private void recordFailure(PaymentAttempt snapshot) {
-    transaction.executeWithoutResult(status -> {
-      orders.findByIdForUpdate(snapshot.getOrderId())
-        .orElseThrow();
+  private void recordFailure(
+    PaymentAttempt snapshot,
+    Exception exception
+  ) {
+    boolean permanent =
+      StripeLookupFailureClassifier.isPermanent(exception);
 
-      var current = attempts.findByIdForUpdate(snapshot.getId())
-        .orElseThrow();
-
-      if (!canUpdate(current, snapshot)) {
-        return;
+    updateIfCurrent(snapshot, current -> {
+      if (permanent) {
+        current.recordPermanentPaymentMethodLookupFailure();
+      } else {
+        current.recordPaymentMethodLookupFailure(clock.instant());
       }
-
-      int failures = current.getPaymentMethodLookupAttempts();
-
-      current.postponePaymentMethodLookup(
-        clock.instant().plus(RETRY_DELAYS.get(failures))
-      );
 
       attempts.saveAndFlush(current);
 
-      boolean exhausted =
-        current.getPaymentMethodLookupAttempts() >= RETRY_DELAYS.size();
-
       log.warn(
-        "Payment method lookup failed: attemptId={}, failures={}, exhausted={}",
+        "Payment method lookup failed: attemptId={}, failures={}, permanent={}, retryScheduled={}, exceptionType={}",
         current.getId(),
         current.getPaymentMethodLookupAttempts(),
-        exhausted
+        permanent,
+        current.getPaymentMethodLookupNextAt() != null,
+        exception.getClass().getSimpleName()
       );
     });
   }
@@ -128,35 +123,21 @@ public class PaymentMethodLookupWorker {
     PaymentAttempt current,
     PaymentAttempt snapshot
   ) {
-    return current.getStatus() == PaymentAttemptStatus.SUCCEEDED
-      && current.getPaymentMethodType() == null
+    return PaymentMethodLookupPolicy.canLookup(current)
       && current.getPaymentMethodLookupAttempts()
-      == snapshot.getPaymentMethodLookupAttempts()
-      && current.getPaymentMethodLookupAttempts()
-      < RETRY_DELAYS.size();
+      == snapshot.getPaymentMethodLookupAttempts();
   }
 
-  public void processAttempt(java.util.UUID attemptId) {
+  public void processAttempt(UUID attemptId) {
     try {
-      var optional = attempts.findById(attemptId);
-
-      if (optional.isEmpty()) {
-        return;
-      }
-
-      var attempt = optional.orElseThrow();
-
-      if (attempt.getStatus() != PaymentAttemptStatus.SUCCEEDED
-        || attempt.getPaymentMethodType() != null
-        || attempt.getPaymentMethodLookupAttempts() >= 5) {
-        return;
-      }
-
-      process(attempt);
+      attempts.findById(attemptId)
+        .filter(PaymentMethodLookupPolicy::canLookup)
+        .ifPresent(this::process);
     } catch (RuntimeException exception) {
       log.warn(
-        "Payment method lookup could not complete: attemptId={}",
-        attemptId
+        "Payment method lookup could not complete: attemptId={}, exceptionType={}",
+        attemptId,
+        exception.getClass().getSimpleName()
       );
     }
   }
