@@ -2,6 +2,7 @@ package pl.lilimi.payment.stripe;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -10,14 +11,17 @@ import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+
 import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.domain.PaymentAttemptStatus;
+import pl.lilimi.payment.domain.PaymentMethodLookupPolicy;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.HashSet;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -62,7 +66,8 @@ public class PaymentMethodLookupListener {
   @EventListener(ApplicationReadyEvent.class)
   public void recoverAfterRestart() {
     var unfinished = attempts.findUnfinishedPaymentMethodLookups(
-      PaymentAttemptStatus.SUCCEEDED
+      PaymentAttemptStatus.SUCCEEDED,
+      PaymentMethodLookupPolicy.MAX_ATTEMPTS
     );
 
     for (var attempt : unfinished) {
@@ -90,40 +95,33 @@ public class PaymentMethodLookupListener {
     Instant retryAt = null;
 
     try {
-      var optional = attempts.findById(attemptId);
+      var nextLookup = nextLookupTime(attemptId);
 
-      if (optional.isEmpty()) {
+      if (nextLookup.isEmpty()) {
         return;
       }
 
-      var attempt = optional.orElseThrow();
+      var scheduledAt = nextLookup.orElseThrow();
 
-      if (!needsLookup(attempt)) {
+      if (scheduledAt.isAfter(clock.instant())) {
+        retryAt = scheduledAt;
         return;
       }
 
-      // Respect a retry time already saved in the database.
-      if (nextRun(attempt).isAfter(clock.instant())) {
-        retryAt = nextRun(attempt);
-      } else {
-        worker.processAttempt(attemptId);
+      worker.processAttempt(attemptId);
 
-        var updated = attempts.findById(attemptId);
+      retryAt = nextLookupTime(attemptId).orElse(null);
 
-        if (updated.isPresent() && needsLookup(updated.orElseThrow())) {
-          retryAt = nextRun(updated.orElseThrow());
-
-          // Protect against an immediate loop if saving the result failed.
-          if (!retryAt.isAfter(clock.instant())) {
-            retryAt = clock.instant().plus(Duration.ofMinutes(1));
-          }
-        }
+      // Prevent an immediate retry loop if saving the result failed.
+      if (retryAt != null && !retryAt.isAfter(clock.instant())) {
+        retryAt = clock.instant().plus(Duration.ofMinutes(1));
       }
     } catch (RuntimeException exception) {
       log.warn(
         "Payment method task interrupted: attemptId={}",
         attemptId
       );
+
       retryAt = clock.instant().plus(Duration.ofMinutes(1));
     } finally {
       synchronized (this) {
@@ -136,14 +134,14 @@ public class PaymentMethodLookupListener {
     }
   }
 
+  private Optional<Instant> nextLookupTime(UUID attemptId) {
+    return attempts.findById(attemptId)
+      .filter(PaymentMethodLookupPolicy::canLookup)
+      .map(this::nextRun);
+  }
+
   private Instant nextRun(PaymentAttempt attempt) {
     var next = attempt.getPaymentMethodLookupNextAt();
     return next == null ? clock.instant() : next;
-  }
-
-  private static boolean needsLookup(PaymentAttempt attempt) {
-    return attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
-      && attempt.getPaymentMethodType() == null
-      && attempt.getPaymentMethodLookupAttempts() < 5;
   }
 }

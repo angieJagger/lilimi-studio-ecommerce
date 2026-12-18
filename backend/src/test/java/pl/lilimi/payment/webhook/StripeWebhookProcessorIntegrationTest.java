@@ -53,13 +53,18 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
+
 import org.mockito.Mockito;
 import org.mockito.ArgumentMatchers;
 import org.mockito.ArgumentCaptor;
+
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+
 import com.stripe.Stripe;
+import com.stripe.exception.InvalidRequestException;
 import com.stripe.model.Event;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -640,6 +645,54 @@ class StripeWebhookProcessorIntegrationTest {
       Boolean.class,
       orderId
     )).isTrue();
+  }
+
+  @Test
+  void shouldNotScheduleAnotherLookupAfterFiveFailures()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_method_lookup_exhausted"
+    ));
+
+    var gateway = Mockito.mock(StripePaymentMethodGateway.class);
+
+    Mockito.when(gateway.fetch(ArgumentMatchers.any()))
+      .thenThrow(new IllegalStateException(
+        "Simulated payment method lookup failure"
+      ));
+
+    var worker = new PaymentMethodLookupWorker(
+      attempts,
+      gateway,
+      clock,
+      transactionManager,
+      orders
+    );
+
+    for (int i = 0; i < 6; i++) {
+      worker.processAttempt(attemptId);
+    }
+
+    var attempt = savedAttempt();
+
+    assertThat(attempt.getPaymentMethodLookupAttempts())
+      .isEqualTo(5);
+
+    assertThat(attempt.getPaymentMethodLookupNextAt())
+      .isNull();
+
+    assertThat(attempt.getStatus())
+      .isEqualTo(PaymentAttemptStatus.SUCCEEDED);
+
+    Mockito.verify(gateway, Mockito.times(5))
+      .fetch(ArgumentMatchers.any());
   }
 
   @Test
@@ -1528,5 +1581,56 @@ class StripeWebhookProcessorIntegrationTest {
 
     assertThat(savedAttempt().getPaymentMethodType())
       .isEqualTo("card");
+  }
+
+  @Test
+  void shouldNotRetryPaymentMethodLookupForMissingResource()
+    throws Exception {
+
+    addDigitalItemWithPackage();
+
+    processor.process(event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_method_lookup_missing"
+    ));
+
+    var gateway = Mockito.mock(StripePaymentMethodGateway.class);
+    var exception = Mockito.mock(InvalidRequestException.class);
+
+    Mockito.when(exception.getStatusCode()).thenReturn(404);
+
+    Mockito.when(gateway.fetch(ArgumentMatchers.any()))
+      .thenThrow(exception);
+
+    var worker = new PaymentMethodLookupWorker(
+      attempts,
+      gateway,
+      clock,
+      transactionManager,
+      orders
+    );
+
+    worker.processAttempt(attemptId);
+    worker.processAttempt(attemptId);
+
+    var attempt = savedAttempt();
+
+    assertThat(attempt.getPaymentMethodLookupAttempts())
+      .isEqualTo(1);
+
+    assertThat(attempt.getPaymentMethodLookupNextAt())
+      .isNull();
+
+    assertThat(attempt.getStatus())
+      .isEqualTo(PaymentAttemptStatus.SUCCEEDED);
+
+    assertThat(attempt.isPaymentMethodLookupPermanentlyFailed())
+      .isTrue();
+
+    Mockito.verify(gateway, Mockito.times(1))
+      .fetch(ArgumentMatchers.any());
   }
 }

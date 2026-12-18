@@ -67,14 +67,16 @@ public interface PaymentAttemptRepository
   );
 
   @Query("""
-    select attempt
-    from PaymentAttempt attempt
-    where attempt.status = :status
-      and attempt.paymentMethodType is null
-      and attempt.paymentMethodLookupAttempts < 5
-    """)
+  select attempt
+  from PaymentAttempt attempt
+  where attempt.status = :status
+    and attempt.paymentMethodType is null
+    and attempt.paymentMethodLookupPermanentlyFailed = false
+    and attempt.paymentMethodLookupAttempts < :maxAttempts
+  """)
   List<PaymentAttempt> findUnfinishedPaymentMethodLookups(
-    @Param("status") PaymentAttemptStatus status
+    @Param("status") PaymentAttemptStatus status,
+    @Param("maxAttempts") int maxAttempts
   );
 
   Optional<PaymentAttempt>

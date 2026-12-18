@@ -92,6 +92,12 @@ public class PaymentAttempt {
   @Column(name = "payment_method_lookup_next_at")
   private Instant paymentMethodLookupNextAt;
 
+  @Column(
+    name = "payment_method_lookup_permanently_failed",
+    nullable = false
+  )
+  private boolean paymentMethodLookupPermanentlyFailed;
+
   @Version
   @Column(name = "version", nullable = false)
   private long version;
@@ -323,22 +329,36 @@ public class PaymentAttempt {
     }
 
     this.paymentMethodType = value;
+    this.paymentMethodLookupNextAt = null;
   }
 
-  public void postponePaymentMethodLookup(Instant nextAttemptAt) {
-    Objects.requireNonNull(nextAttemptAt, "Next attempt time is required");
+  public void recordPaymentMethodLookupFailure(Instant now) {
+    Objects.requireNonNull(now, "Current time is required");
 
-    if (status != PaymentAttemptStatus.SUCCEEDED
-      || paymentMethodType != null) {
+    incrementPaymentMethodLookupAttempts();
+
+    paymentMethodLookupNextAt = PaymentMethodLookupPolicy
+      .nextAttemptAt(paymentMethodLookupAttempts, now)
+      .orElse(null);
+  }
+
+  public void recordPermanentPaymentMethodLookupFailure() {
+    incrementPaymentMethodLookupAttempts();
+
+    paymentMethodLookupPermanentlyFailed = true;
+    paymentMethodLookupNextAt = null;
+  }
+
+  private void incrementPaymentMethodLookupAttempts() {
+    if (!PaymentMethodLookupPolicy.canLookup(this)) {
       throw new IllegalStateException(
-        "Only a confirmed payment without a method can be retried"
+        "Payment method lookup is not allowed"
       );
     }
 
     paymentMethodLookupAttempts = Math.incrementExact(
       paymentMethodLookupAttempts
     );
-    paymentMethodLookupNextAt = nextAttemptAt;
   }
 
   public String getPaymentMethodType() {
@@ -403,5 +423,9 @@ public class PaymentAttempt {
 
   public Instant getPaymentMethodLookupNextAt() {
     return paymentMethodLookupNextAt;
+  }
+
+  public boolean isPaymentMethodLookupPermanentlyFailed() {
+    return paymentMethodLookupPermanentlyFailed;
   }
 }
