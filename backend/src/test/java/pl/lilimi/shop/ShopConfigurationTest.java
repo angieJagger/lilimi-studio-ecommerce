@@ -1,0 +1,126 @@
+package pl.lilimi.shop;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import org.springframework.boot.context.properties.bind.validation.BindValidationException;
+import org.springframework.validation.FieldError;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+
+import pl.lilimi.shared.mail.MailSenderConfiguration;
+import pl.lilimi.shared.mail.MailSenderProperties;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ShopConfigurationTest {
+
+  private final ApplicationContextRunner contextRunner =
+    new ApplicationContextRunner()
+      .withInitializer(context -> {
+        var sources = context.getEnvironment().getPropertySources();
+
+        sources.remove(
+          StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME
+        );
+        sources.remove(
+          StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME
+        );
+      })
+      .withUserConfiguration(
+        TestConfiguration.class,
+        ShopConfiguration.class,
+        MailSenderConfiguration.class
+      );
+
+  @Configuration(proxyBeanMethods = false)
+  @PropertySource(value = "classpath:application.properties", encoding = "UTF-8")
+  static class TestConfiguration {
+  }
+
+  @Test
+  void shouldLoadDefaultShopConfiguration() {
+    contextRunner.run(context -> {
+      assertThat(context).hasNotFailed();
+
+      var shop = context.getBean(ShopProperties.class);
+
+      assertThat(shop.name()).isEqualTo("Lilimi Studio");
+      assertThat(shop.contactEmail())
+        .isEqualTo("contact@lilimistudio.com");
+      assertThat(shop.demo()).isTrue();
+    });
+  }
+
+  @Test
+  void shouldUseShopContactEmailAsDefaultSender() {
+    contextRunner
+      .withPropertyValues(
+        "lilimi.shop.contact-email=support@example.com"
+      )
+      .run(context -> {
+        assertThat(context).hasNotFailed();
+
+        var mail = context.getBean(MailSenderProperties.class);
+
+        assertThat(mail.from()).isEqualTo("support@example.com");
+      });
+  }
+
+  @Test
+  void shouldAllowSeparateMailSender() {
+    contextRunner
+      .withPropertyValues(
+        "lilimi.shop.contact-email=support@example.com",
+        "lilimi.mail.from=noreply@example.com"
+      )
+      .run(context -> {
+        assertThat(context).hasNotFailed();
+
+        var shop = context.getBean(ShopProperties.class);
+        var mail = context.getBean(MailSenderProperties.class);
+
+        assertThat(shop.contactEmail())
+          .isEqualTo("support@example.com");
+        assertThat(mail.from())
+          .isEqualTo("noreply@example.com");
+      });
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "lilimi.shop.name=, name",
+    "lilimi.shop.contact-email=, contactEmail",
+    "lilimi.shop.contact-email=invalid-email, contactEmail",
+    "lilimi.mail.from=, from",
+    "lilimi.mail.from=invalid-email, from"
+  })
+  void shouldRejectInvalidConfiguration(
+    String property,
+    String expectedField
+  ) {
+    contextRunner
+      .withPropertyValues(
+        "lilimi.mail.from=sender@example.com",
+        property
+      )
+      .run(context -> {
+        assertThat(context).hasFailed();
+
+        assertThat(context.getStartupFailure())
+          .rootCause()
+          .isInstanceOfSatisfying(
+            BindValidationException.class,
+            exception -> assertThat(
+              exception.getValidationErrors().getAllErrors()
+            ).anyMatch(error ->
+              error instanceof FieldError fieldError
+                && fieldError.getField().equals(expectedField)
+            )
+          );
+      });
+  }
+}

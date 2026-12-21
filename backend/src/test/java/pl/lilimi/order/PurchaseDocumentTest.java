@@ -18,6 +18,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import pl.lilimi.CustomerMessagesTestSupport;
 import pl.lilimi.order.application.*;
 import pl.lilimi.order.domain.*;
+import pl.lilimi.shared.mail.MailSenderProperties;
+import pl.lilimi.shop.ShopProperties;
 
 import java.time.Instant;
 import java.util.*;
@@ -35,7 +37,11 @@ class PurchaseDocumentTest {
     var item = OrderItem.digital(order, 1, "pattern-001", "Leśny smok — wzór haftu", UUID.randomUUID(), 2900);
     var confirmation = new OrderConfirmationMessageFactory(
       CustomerMessagesTestSupport.createMessages(),
-      "Lilimi Studio"
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@example.com",
+        true
+      )
     ).createPurchaseDocument(order, List.of(item),
       Instant.parse("2026-12-01T10:01:00Z"), true, "Lilimi Studio\n[Dane sprzedawcy do uzupełnienia]", "");
     var pdf = new PurchaseDocumentPdf().render(confirmation.text());
@@ -55,13 +61,18 @@ class PurchaseDocumentTest {
     when(provider.getIfAvailable()).thenReturn(sender);
     var mime = new MimeMessage(Session.getInstance(new Properties()));
     when(sender.createMimeMessage()).thenReturn(mime);
-    new PurchaseDocumentMailService(provider, "contact@lilimistudio.com").send(id, confirmation, pdf);
+    new PurchaseDocumentMailService(
+      provider,
+      new MailSenderProperties("sender@example.com")
+    ).send(id, confirmation, pdf);
     verify(sender).send(mime);
     var output = new ByteArrayOutputStream();
     mime.writeTo(output);
     var parsed = new MimeMessage(Session.getInstance(new Properties()),
       new ByteArrayInputStream(output.toByteArray()));
     assertThat(parsed.getSubject()).isEqualTo(confirmation.subject());
+    assertThat(parsed.getFrom()[0].toString())
+      .isEqualTo("sender@example.com");
     assertThat(parsed.getAllRecipients()[0].toString()).isEqualTo("preview@example.com");
     assertThat(findPdf((Multipart) parsed.getContent())).isEqualTo(pdf);
   }
@@ -91,7 +102,11 @@ class PurchaseDocumentTest {
     var digital = OrderItem.digital(order, 3, "pattern-001", "Forest dragon ZIP", UUID.randomUUID(), 2900);
     var message = new OrderConfirmationMessageFactory(
       CustomerMessagesTestSupport.createMessages(),
-      "Lilimi Studio"
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@example.com",
+        true
+      )
     ).createPurchaseDocument(order,
       List.of(garment, physical, digital), date.plusSeconds(60), true, "Lilimi Studio", "Contact us by email.");
     assertThat(message.text()).contains("Quantity: 2", "Size: M", "Colour: Black",

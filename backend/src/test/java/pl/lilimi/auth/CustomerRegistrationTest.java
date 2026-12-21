@@ -22,7 +22,7 @@ import pl.lilimi.PostgresTestConfiguration;
 import pl.lilimi.auth.domain.UserAccount;
 import pl.lilimi.auth.domain.UserRole;
 import pl.lilimi.auth.persistence.UserAccountRepository;
-import pl.lilimi.auth.application.EmailVerificationMailService;
+import pl.lilimi.auth.application.AccountMailService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -59,7 +59,7 @@ class CustomerRegistrationTest {
   @Autowired
   private EmailVerificationTokenRepository verificationTokens;
   @MockitoBean
-  private EmailVerificationMailService mailService;
+  private AccountMailService mailService;
 
   @Test
   void shouldRegisterCustomerAndAllowLoginOnlyAfterEmailVerification()
@@ -89,7 +89,7 @@ class CustomerRegistrationTest {
 
     var tokenCaptor = ArgumentCaptor.forClass(String.class);
 
-    verify(mailService).send(
+    verify(mailService).sendEmailVerification(
       eq(EMAIL),
       tokenCaptor.capture(),
       eq("en")
@@ -301,7 +301,7 @@ class CustomerRegistrationTest {
 
     assertThat(verificationTokens.count()).isEqualTo(tokensBefore);
 
-    verify(mailService, times(1)).send(
+    verify(mailService, times(1)).sendEmailVerification(
       eq(EMAIL),
       org.mockito.ArgumentMatchers.anyString(),
       eq("en")
@@ -330,7 +330,7 @@ class CustomerRegistrationTest {
 
     assertThat(verificationTokens.count()).isEqualTo(tokensBefore);
 
-    verify(mailService, times(1)).send(
+    verify(mailService, times(1)).sendEmailVerification(
       eq(EMAIL),
       org.mockito.ArgumentMatchers.anyString(),
       eq("en")
@@ -363,7 +363,7 @@ class CustomerRegistrationTest {
       .andExpect(status().isCreated());
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(mailService).send(eq(EMAIL), captor.capture(), eq("en"));
+    verify(mailService).sendEmailVerification(eq(EMAIL), captor.capture(), eq("en"));
 
     return captor.getValue();
   }

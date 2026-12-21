@@ -6,7 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import pl.lilimi.auth.application.EmailVerificationMailService;
+import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.auth.application.EmailVerificationService;
 import pl.lilimi.auth.application.ResendEmailVerificationService;
 import pl.lilimi.auth.domain.UserAccount;
@@ -43,7 +43,7 @@ class ResendEmailVerificationServiceTest {
   private EmailVerificationService verificationService;
 
   @Mock
-  private EmailVerificationMailService mailService;
+  private AccountMailService mailService;
 
   private ResendEmailVerificationService service;
 
@@ -173,7 +173,7 @@ class ResendEmailVerificationServiceTest {
     );
 
     verify(verificationService).issueToken(account.getId());
-    verify(mailService).send(EMAIL, token, "pl");
+    verify(mailService).sendEmailVerification(EMAIL, token, "pl");
   }
 
   @Test
@@ -189,7 +189,7 @@ class ResendEmailVerificationServiceTest {
 
     service.resend(EMAIL, null);
 
-    verify(mailService).send(EMAIL, token, "en");
+    verify(mailService).sendEmailVerification(EMAIL, token, "en");
   }
 
   private UserAccount pendingAccount() {

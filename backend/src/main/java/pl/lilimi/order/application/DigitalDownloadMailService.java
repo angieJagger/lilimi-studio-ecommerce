@@ -1,10 +1,11 @@
 package pl.lilimi.order.application;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+
+import pl.lilimi.shared.mail.MailSenderProperties;
 
 import java.util.Objects;
 
@@ -12,15 +13,14 @@ import java.util.Objects;
 public class DigitalDownloadMailService {
 
   private final ObjectProvider<JavaMailSender> mailSender;
-  private final String from;
+  private final MailSenderProperties mailProperties;
 
   public DigitalDownloadMailService(
     ObjectProvider<JavaMailSender> mailSender,
-    @Value("${lilimi.mail.from:contact@lilimistudio.com}")
-    String from
+    MailSenderProperties mailProperties
   ) {
     this.mailSender = mailSender;
-    this.from = from;
+    this.mailProperties = mailProperties;
   }
 
   public void send(DigitalDownloadEmailMessage downloadMessage) {
@@ -35,7 +35,7 @@ public class DigitalDownloadMailService {
     }
 
     var message = new SimpleMailMessage();
-    message.setFrom(from);
+    message.setFrom(mailProperties.from());
     message.setTo(downloadMessage.recipient());
     message.setSubject(downloadMessage.subject());
     message.setText(downloadMessage.text());

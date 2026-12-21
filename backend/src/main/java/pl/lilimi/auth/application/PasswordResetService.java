@@ -24,7 +24,7 @@ import java.util.UUID;
 @Service
 public class PasswordResetService {
 
-  private static final Duration TOKEN_VALIDITY = Duration.ofMinutes(30);
+  static final Duration TOKEN_VALIDITY = Duration.ofMinutes(30);
 
   private final PasswordResetTokenRepository tokens;
   private final UserAccountRepository accounts;
