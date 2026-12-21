@@ -11,6 +11,8 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import pl.lilimi.shared.mail.MailSenderProperties;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,7 +35,7 @@ class DigitalDownloadMailServiceTest {
   void setUp() {
     service = new DigitalDownloadMailService(
       mailSender,
-      "contact@lilimistudio.com"
+      new MailSenderProperties("sender@example.com")
     );
   }
 
@@ -51,7 +53,7 @@ class DigitalDownloadMailServiceTest {
     var sent = captor.getValue();
 
     assertThat(sent.getFrom())
-      .isEqualTo("contact@lilimistudio.com");
+      .isEqualTo("sender@example.com");
     assertThat(sent.getTo())
       .containsExactly(message.recipient());
     assertThat(sent.getSubject()).isEqualTo(message.subject());

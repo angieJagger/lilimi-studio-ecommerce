@@ -14,14 +14,16 @@ public class CustomerMessages {
     this.messageSource = messageSource;
   }
 
+  public String languageCode(String language) {
+    return "pl".equals(language) ? "pl" : "en";
+  }
+
   public String text(
     String language,
     String key,
     Object... arguments
   ) {
-    Locale locale = "pl".equals(language)
-      ? Locale.forLanguageTag("pl")
-      : Locale.ENGLISH;
+    Locale locale = Locale.forLanguageTag(languageCode(language));
 
     return messageSource.getMessage(
       key,

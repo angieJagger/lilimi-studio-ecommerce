@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lilimi.PostgresTestConfiguration;
-import pl.lilimi.auth.application.EmailVerificationMailService;
+import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.auth.application.EmailVerificationService;
 import pl.lilimi.auth.application.ResendEmailVerificationService;
 import pl.lilimi.auth.domain.UserAccount;
@@ -54,7 +54,7 @@ class EmailVerificationConcurrencyTest {
   private JdbcTemplate jdbc;
 
   @MockitoBean
-  private EmailVerificationMailService mailService;
+  private AccountMailService mailService;
 
   private UUID accountId;
   private String email;
@@ -98,7 +98,7 @@ class EmailVerificationConcurrencyTest {
       Instant.EPOCH
     )).isEqualTo(1);
 
-    verify(mailService, times(1)).send(eq(email), anyString(), eq("pl"));
+    verify(mailService, times(1)).sendEmailVerification(eq(email), anyString(), eq("pl"));
   }
 
   @Test

@@ -1,12 +1,12 @@
 package pl.lilimi.order.application;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.shared.i18n.CustomerMessages;
+import pl.lilimi.shop.PublicSiteProperties;
+import pl.lilimi.shop.ShopProperties;
 
-import java.net.URI;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -20,22 +20,16 @@ public class DigitalDownloadEmailMessageFactory {
 
   private final String publicBaseUrl;
   private final CustomerMessages messages;
-  private final String shopName;
-  private final String contactEmail;
+  private final ShopProperties shopProperties;
 
   public DigitalDownloadEmailMessageFactory(
-    @Value("${lilimi.public-base-url:https://lilimistudio.com}")
-    String publicBaseUrl,
+    PublicSiteProperties site,
     CustomerMessages messages,
-    @Value("${lilimi.shop.name:Lilimi Studio}")
-    String shopName,
-    @Value("${lilimi.shop.contact-email:contact@lilimistudio.com}")
-    String contactEmail
+    ShopProperties shopProperties
   ) {
-    this.publicBaseUrl = validateBaseUrl(publicBaseUrl);
+    this.publicBaseUrl = site.publicBaseUrl();
     this.messages = messages;
-    this.shopName = shopName;
-    this.contactEmail = contactEmail;
+    this.shopProperties = shopProperties;
   }
 
   public DigitalDownloadEmailMessage create(
@@ -48,7 +42,7 @@ public class DigitalDownloadEmailMessageFactory {
     String subject = messages.text(
       language,
       "mail.downloads.subject",
-      shopName
+      shopProperties.name()
     );
 
     String text = messages.text(
@@ -58,9 +52,9 @@ public class DigitalDownloadEmailMessageFactory {
     ) + "\n\n"
       + section
       + "\n\n"
-      + messages.text(language, "mail.contact", contactEmail)
+      + messages.text(language, "mail.contact", shopProperties.contactEmail())
       + "\n\n"
-      + shopName
+      + shopProperties.name()
       + "\n";
 
     return new DigitalDownloadEmailMessage(
@@ -112,38 +106,5 @@ public class DigitalDownloadEmailMessageFactory {
       messages.text(language, "mail.downloads.private"),
       messages.text(language, "mail.downloads.account")
     );
-  }
-
-  private static String validateBaseUrl(String value) {
-    Objects.requireNonNull(value);
-
-    URI uri = URI.create(value);
-
-    boolean localHttp = "http".equalsIgnoreCase(uri.getScheme())
-      && (
-      "localhost".equalsIgnoreCase(uri.getHost())
-        || "127.0.0.1".equals(uri.getHost())
-    );
-
-    if (
-      uri.getHost() == null
-        || !(
-        "https".equalsIgnoreCase(uri.getScheme())
-          || localHttp
-      )
-        || uri.getRawUserInfo() != null
-        || uri.getRawQuery() != null
-        || uri.getRawFragment() != null
-        || !(
-        uri.getPath().isEmpty()
-          || "/".equals(uri.getPath())
-      )
-    ) {
-      throw new IllegalArgumentException(
-        "Invalid public base URL"
-      );
-    }
-
-    return value.replaceAll("/+$", "");
   }
 }

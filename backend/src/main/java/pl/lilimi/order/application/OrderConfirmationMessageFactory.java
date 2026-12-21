@@ -5,10 +5,10 @@ import java.time.format.DateTimeFormatter;
 import java.time.ZoneId;
 
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Value;
-import pl.lilimi.shared.i18n.CustomerMessages;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderItem;
+import pl.lilimi.shared.i18n.CustomerMessages;
+import pl.lilimi.shop.ShopProperties;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -20,14 +20,14 @@ import java.util.Objects;
 public class OrderConfirmationMessageFactory {
 
   private final CustomerMessages messages;
-  private final String shopName;
+  private final ShopProperties shopProperties;
 
   public OrderConfirmationMessageFactory(
     CustomerMessages messages,
-    @Value("${lilimi.shop.name:Lilimi Studio}") String shopName
+    ShopProperties shopProperties
   ) {
     this.messages = messages;
-    this.shopName = shopName;
+    this.shopProperties = shopProperties;
   }
 
   public OrderConfirmationMessage create(
@@ -51,7 +51,7 @@ public class OrderConfirmationMessageFactory {
     text.append(messages.text(
       language,
       "mail.order.received.thanks",
-      shopName
+      shopProperties.name()
     )).append("\n\n");
 
     line(
@@ -70,7 +70,7 @@ public class OrderConfirmationMessageFactory {
     appendOrderDetails(text, order, items, polish);
 
     text.append("\n")
-      .append(shopName)
+      .append(shopProperties.name())
       .append("\n");
 
     return new OrderConfirmationMessage(
@@ -78,7 +78,7 @@ public class OrderConfirmationMessageFactory {
       messages.text(
         language,
         "mail.order.received.subject",
-        shopName,
+        shopProperties.name(),
         order.getId().toString()
       ),
       text.toString()
@@ -170,7 +170,7 @@ public class OrderConfirmationMessageFactory {
       messages.text(
         language,
         "mail.purchase.subject",
-        shopName,
+        shopProperties.name(),
         order.getId().toString()
       ),
       text.toString()
@@ -306,7 +306,7 @@ public class OrderConfirmationMessageFactory {
       dateFormat.format(paidAt),
       paymentMethod,
       sellerDetails,
-      "contact@lilimistudio.com",
+      shopProperties.contactEmail(),
       order.getContact().getFullName(),
       order.getContact().getEmail(),
       documentRows,

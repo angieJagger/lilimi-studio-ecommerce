@@ -14,7 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import pl.lilimi.PostgresTestConfiguration;
-import pl.lilimi.auth.application.PasswordResetMailService;
+import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.auth.application.PasswordResetService;
 import pl.lilimi.auth.domain.PasswordResetToken;
 import pl.lilimi.auth.domain.UserAccount;
@@ -66,7 +66,7 @@ class PasswordResetTest {
   private PasswordEncoder passwordEncoder;
 
   @MockitoBean
-  private PasswordResetMailService mailService;
+  private AccountMailService mailService;
 
   private final JsonMapper mapper = JsonMapper.builder().build();
   private UUID accountId;
@@ -220,7 +220,7 @@ class PasswordResetTest {
       .andExpect(status().isNoContent());
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(mailService).send(eq(EMAIL), captor.capture(), eq("pl"));
+    verify(mailService).sendPasswordReset(eq(EMAIL), captor.capture(), eq("pl"));
     assertThat(captor.getValue()).matches("[A-Za-z0-9_-]{43}");
     return captor.getValue();
   }

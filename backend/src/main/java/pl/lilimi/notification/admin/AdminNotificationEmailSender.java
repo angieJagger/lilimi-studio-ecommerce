@@ -9,6 +9,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+import pl.lilimi.shared.mail.MailSenderProperties;
+
 import java.util.Objects;
 
 @Service
@@ -16,17 +18,16 @@ public class AdminNotificationEmailSender {
 
   private final ObjectProvider<JavaMailSender> mailSender;
   private final AdminNotificationProperties properties;
-  private final String from;
+  private final MailSenderProperties mailProperties;
 
   public AdminNotificationEmailSender(
     ObjectProvider<JavaMailSender> mailSender,
     AdminNotificationProperties properties,
-    @Value("${lilimi.mail.from:contact@lilimistudio.com}")
-    String from
+    MailSenderProperties mailProperties
   ) {
     this.mailSender = mailSender;
     this.properties = properties;
-    this.from = from;
+    this.mailProperties = mailProperties;
   }
 
   public void send(AdminNotificationMessage notification) {
@@ -51,7 +52,7 @@ public class AdminNotificationEmailSender {
     }
 
     var message = new SimpleMailMessage();
-    message.setFrom(from);
+    message.setFrom(mailProperties.from());
     message.setTo(email.recipient());
     message.setSubject(notification.subject());
     message.setText(notification.text());

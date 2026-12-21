@@ -22,7 +22,7 @@ import java.util.UUID;
 @Service
 public class EmailVerificationService {
 
-  private static final Duration TOKEN_VALIDITY = Duration.ofHours(24);
+  static final Duration TOKEN_VALIDITY = Duration.ofHours(24);
 
   private final EmailVerificationTokenRepository tokens;
   private final UserAccountRepository accounts;
