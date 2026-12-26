@@ -1,0 +1,386 @@
+{
+  "home": {
+    "projects": {
+      "title": "Websites for local businesses and communities",
+      "items": {
+        "bistro": {
+          "description": "A menu, opening hours and directions in one place.",
+          "title": "Local bistro"
+        },
+        "tailoring": {
+          "description": "Alterations and sewing services, a gallery of work and studio contact details.",
+          "title": "Tailoring studio"
+        },
+        "village": {
+          "description": "Local news, events and useful information for residents.",
+          "title": "Community website"
+        }
+      },
+      "preview": "Website preview placeholder",
+      "eyebrow": "SELECTED WORK",
+      "example": "Sample project",
+      "note": "Sample brochure website projects. Previews and project descriptions will appear here as the portfolio develops."
+    },
+    "hero": {
+      "eyebrow": "UX/UI • Websites • Online stores • Graphic design",
+      "title": "Your business. Thoughtful interfaces. Your place online.",
+      "description": "Websites, online stores and UI/UX design. From Figma to launch and ongoing development.",
+      "mediaPlaceholder": "Space for a featured Lilimi project",
+      "viewOffer": "Explore services",
+      "requestProject": "Discuss a project",
+      "lead": "Your business.",
+      "highlight": "Thoughtful interfaces.",
+      "closing": "Your place online."
+    },
+    "offer": {
+      "title": "How can I help?",
+      "inquire": "Discuss your project",
+      "graphic": {
+        "title": "Graphic design and UX/UI",
+        "description": "Website and interface design, visual identities, and materials for print and digital use. I also digitize artwork for machine embroidery."
+      },
+      "web": {
+        "title": "Websites and web applications",
+        "description": "Responsive websites and applications tailored to your needs. I help turn your idea and interface design into a working solution."
+      }
+    },
+    "customOrder": {
+      "eyebrow": "LET’S TALK",
+      "title": "Let’s create something impressive together.",
+      "description": "Tell us about your idea, and we’ll get back to you with a quote and an initial concept.",
+      "cta": "Open the inquiry form"
+    },
+    "featured": {
+      "eyebrow": "LILIMI SHOP",
+      "title": "Beyond the screen. Into embroidery.",
+      "viewAll": "Visit the shop",
+      "empty": "There are no featured products available right now. Browse the full shop catalogue."
+    },
+    "process": {
+      "eyebrow": "How it works",
+      "title": "From idea to launch in three steps",
+      "steps": {
+        "choose": {
+          "title": "Describe the project",
+          "description": "Goals, audience and current needs form the starting point. A complete brief is not required."
+        },
+        "describe": {
+          "title": "Agree on scope and price",
+          "description": "Deliverables, timeline and revision rounds are agreed before work starts."
+        },
+        "receive": {
+          "title": "Build, review and launch",
+          "description": "Progress is shared along the way, followed by agreed revisions and a supported launch."
+        }
+      }
+    }
+  },
+  "studioServices": {
+    "homeCards": {
+      "websites": {
+        "title": "Business websites",
+        "description": "Responsive websites built from scratch or with a CMS like WordPress, so you can easily edit your content."
+      },
+      "stores": {
+        "title": "Custom e-\u2060commerce",
+        "description": "Sell products and digital files online with convenient payment and delivery options."
+      },
+      "automation": {
+        "title": "Process automation",
+        "description": "Order processing, file delivery and notifications without manual work."
+      },
+      "maintenance": {
+        "title": "Support and maintenance",
+        "description": "Updates, bug fixes and improvements, one-off or as ongoing support."
+      }
+    },
+    "homeAction": "See what’s included",
+    "homePreview": {
+      "order": {
+        "label": "New order",
+        "amount": "PLN 249.00",
+        "status": "Paid"
+      },
+      "automation": {
+        "orderAccepted": "Order accepted",
+        "filesSent": "Files sent",
+        "notificationDelivered": "Notification delivered"
+      },
+      "maintenance": {
+        "updateInstalled": "Update installed",
+        "backupCompleted": "Backup completed",
+        "fixDeployed": "Fix deployed"
+      }
+    },
+    "eyebrow": "Services",
+    "homeTitle": "From an idea to a clear solution.",
+    "pageTitle": "Everything needed to get your business online",
+    "intro": "From a clear business website to a complete online store — designed to be responsive, manageable and ready to grow.",
+    "moreTitle": "More ways to support your project",
+    "goodFor": "Good for:",
+    "included": "What’s included",
+    "discuss": "Discuss this service",
+    "individualQuote": "Individual quote",
+    "getQuote": "Get a quote",
+    "valuesLabel": "Working principles",
+    "values": {
+      "reliable": {
+        "title": "Reliable",
+        "description": "A clear scope, honest estimates and solutions built with care."
+      },
+      "timely": {
+        "title": "Clear timelines",
+        "description": "Agreed milestones and regular updates on progress."
+      },
+      "tailored": {
+        "title": "Tailored to your goals",
+        "description": "Each project starts with your needs and audience."
+      }
+    },
+    "cta": {
+      "title": "What does your project need?",
+      "description": "A website, a store or an improvement? Describe the idea and the current stage to receive a proposed scope and quote.",
+      "action": "Discuss working together"
+    },
+    "items": {
+      "websites": {
+        "title": "Business websites",
+        "description": "Responsive business websites, built custom or on WordPress and other CMS platforms, with content that is easy to manage.",
+        "action": "Discuss a website",
+        "audience": "Local businesses, freelancers and small companies that need a clear online presence.",
+        "included": {
+          "0": "Responsive layouts for phone, tablet and desktop",
+          "1": "Custom development or an editable WordPress / CMS website",
+          "2": "Contact form and basic technical SEO setup",
+          "3": "Support with launch, domain, hosting and HTTPS"
+        }
+      },
+      "stores": {
+        "title": "Custom e-\u2060commerce",
+        "description": "WooCommerce or custom e-commerce: product catalogue, cart, checkout, orders and an administration panel.",
+        "action": "Discuss a store",
+        "audience": "Businesses selling physical products or digital downloads online.",
+        "included": {
+          "0": "Product catalogue with variants and options",
+          "1": "Cart, checkout and payment integration",
+          "2": "Order management and administration tools",
+          "3": "Customer and administrator email notifications"
+        }
+      },
+      "automation": {
+        "title": "Process automation",
+        "description": "Automation of repetitive tasks in your shop and business: order handling, file delivery, notifications and connections between your tools.",
+        "action": "Ask about automation",
+        "audience": "Shops and small businesses that spend time retyping orders, sending files by hand and reminding customers.",
+        "included": {
+          "0": "Automatic order handling and status updates",
+          "1": "Delivery of digital files and secure download links",
+          "2": "Email notifications for customers and the administrator",
+          "3": "Connections to payments, sales documents and the tools you already use"
+        }
+      },
+      "maintenance": {
+        "title": "Support and maintenance",
+        "description": "Bug fixes, performance and design improvements, updates and new features for an existing website or application.",
+        "action": "Request a fix",
+        "audience": "Owners of websites that need repairs, updates or additional features.",
+        "included": {
+          "0": "Diagnosis and repair of reported issues",
+          "1": "Performance and mobile usability improvements",
+          "2": "Design refreshes and additional sections",
+          "3": "An agreed plan for updates, backups and support"
+        }
+      },
+      "design": {
+        "title": "UX/UI design in Figma",
+        "description": "Interface designs, prototypes and user flows, ready for development.",
+        "action": "Discuss design"
+      },
+      "graphics": {
+        "title": "Logos and print graphics",
+        "description": "Logos, visual identities, flyers and materials for print and digital use.",
+        "action": "Discuss graphics"
+      },
+      "digitizing": {
+        "title": "Embroidery digitizing",
+        "description": "Artwork prepared as machine-embroidery files, ready for a test stitch.",
+        "action": "Discuss digitizing"
+      }
+    }
+  },
+  "servicesOverview": {
+    "title": "Lilimi Studio services",
+    "intro": "From visual design to a working website — I help create interfaces, websites, graphic materials and machine embroidery files.",
+    "inquire": "Discuss your project",
+    "items": {
+      "uxUi": {
+        "title": "UX/UI and Figma",
+        "description": "Website and online shop interface design for desktop and mobile.",
+        "examples": {
+          "0": "Individual UI screens, landing pages and business website designs",
+          "1": "Responsive online shop designs",
+          "2": "Basic design systems: colours, typography and components",
+          "3": "Clickable Figma prototypes"
+        }
+      },
+      "webDevelopment": {
+        "title": "Web development",
+        "description": "Building websites and turning visual designs into working interfaces.",
+        "examples": {
+          "0": "Landing pages and business websites",
+          "1": "Implementation of Figma designs",
+          "2": "Frontend fixes, forms and simple interactions",
+          "3": "Custom solutions in React and Angular"
+        }
+      },
+      "wordpress": {
+        "title": "WordPress and WooCommerce",
+        "description": "WordPress websites and shops tailored to the project scope and content management needs.",
+        "examples": {
+          "0": "One-page and business websites",
+          "1": "Implementation of custom Figma designs",
+          "2": "WooCommerce shops with standard features",
+          "3": "Fixes, configuration, migrations and optimisation"
+        }
+      },
+      "graphicDesign": {
+        "title": "Graphic design",
+        "description": "Visual materials for the web, presentations and print, along with basic brand identity design.",
+        "examples": {
+          "0": "Logos and small visual identity packages",
+          "1": "Business cards, flyers and posters",
+          "2": "Social media graphics and presentations",
+          "3": "Catalogue and ebook layouts, and photo retouching"
+        }
+      },
+      "embroideryDigitizing": {
+        "title": "Embroidery digitizing",
+        "description": "Preparing lettering, logos and graphics as machine embroidery files.",
+        "examples": {
+          "0": "Lettering and monograms",
+          "1": "Logos, simple graphics and more complex designs",
+          "2": "Corrections to existing files where feasible",
+          "3": "File preparation and planning a test stitch-out"
+        }
+      }
+    },
+    "pricing": {
+      "title": "Individual quotes",
+      "description": "Pricing depends on the scope, number of screens or materials, features, revisions and deadline. Send a description of your idea to discuss the scope and quote. Hosting, domains, paid licences, printing, and test stitch-out materials and production are priced separately."
+    }
+  },
+  "projectInquiry": {
+    "title": "Project inquiry",
+    "description": "Describe your idea and we'll get back to you about bringing it to life.",
+    "fields": {
+      "name": {
+        "label": "First name",
+        "placeholder": "Alex"
+      },
+      "email": {
+        "label": "Email address",
+        "placeholder": "your@email.com"
+      },
+      "projectType": {
+        "label": "Project type",
+        "placeholder": "Select a project type",
+        "options": {
+          "embroideredProduct": "Embroidered product",
+          "uxUi": "UX/UI and Figma",
+          "website": "Web development",
+          "wordpress": "WordPress and WooCommerce",
+          "graphicDesign": "Graphic design",
+          "digitizing": "Embroidery digitizing",
+          "other": "Other idea"
+        }
+      },
+      "description": {
+        "label": "Describe your idea",
+        "placeholder": "Briefly describe what you'd like to create"
+      },
+      "inspirationUrl": {
+        "label": "Inspiration link (optional)",
+        "placeholder": "https://..."
+      }
+    },
+    "submit": "Send inquiry",
+    "notice": "Sending an inquiry does not place an order.",
+    "errors": {
+      "nameRequired": "Enter your first name.",
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "projectTypeRequired": "Select a project type.",
+      "descriptionRequired": "Describe your idea.",
+      "inspirationUrlInvalid": "Enter a full URL starting with https:// or http://.",
+      "productUnavailable": "The selected product is unavailable. Return to the catalog to check the current offer.",
+      "requestInvalid": "Check your form details. Some fields contain invalid values or exceed the length limit.",
+      "submitFailed": "Unable to confirm submission of your inquiry. Check your connection.",
+      "nameTooLong": "The name must not exceed 150 characters.",
+      "emailTooLong": "The email address must not exceed 254 characters.",
+      "descriptionTooLong": "The description must not exceed 5000 characters.",
+      "inspirationUrlTooLong": "The URL must not exceed 2048 characters.",
+      "catalogLoading": "The selected product is being checked. Please wait a moment before submitting again.",
+      "catalogUnavailable": "Unable to check the selected product. Please refresh the page and try again.",
+      "tooManyRequests": "Too many inquiry attempts. Please wait before trying again.",
+      "serviceUnavailable": "The inquiry service is temporarily unavailable. Please try again later."
+    },
+    "submitting": "Submitting…",
+    "success": "Your inquiry has been saved.",
+    "successDescription": "Keep your inquiry reference. Submitting this form does not place an order.",
+    "reference": "Inquiry reference:",
+    "productContext": "Your inquiry concerns: {{ name }}",
+    "attachments": {
+      "label": "Attachments (optional)",
+      "chooseFiles": "Choose files",
+      "noFilesSelected": "No files selected",
+      "hint": "Add references, a logo or artwork for your quote. JPG, PNG, WebP or PDF. Up to 5 files, each no larger than 10 MiB.",
+      "remove": "Remove",
+      "removeNamed": "Remove attachment {{name}}",
+      "errors": {
+        "tooMany": "You can add up to 5 files.",
+        "invalidSize": "Each file must be larger than zero and no larger than 10 MiB.",
+        "invalidFormat": "Choose JPG, PNG, WebP or PDF files.",
+        "uploadTooLarge": "The uploaded files exceed the allowed size.",
+        "invalidContent": "One of the attachments could not be read. Check the file format and contents. PDFs must not be password-protected."
+      }
+    }
+  },
+  "about": {
+    "eyebrow": "About Lilimi",
+    "title": "A small studio with care in every detail.",
+    "intro": "Lilimi Studio brings together design, code and craft: websites, online stores, interfaces, graphics and machine-embroidery files. One consistent approach, from the first idea to the finished result.",
+    "storyTitle": "Where does Lilimi come from?",
+    "story": "Lilimi takes its name from the founder's daughter. It marks the personal beginning of the brand and the hope that, over time, it will become something mother and daughter build together.",
+    "approachTitle": "Quality, clarity and your goals",
+    "approach": "Every project starts with a conversation about your needs and expectations. Together, we define the scope, discuss the details and find an approach that fits your idea.",
+    "cta": "Discuss your project",
+    "photoAlt": "Lilimi Studio founder holding a laptop, wearing a hoodie with the studio logo",
+    "highlights": {
+      "code": "Code",
+      "planning": "UX/UI",
+      "design": "Design"
+    },
+    "valuesEyebrow": "What guides each project",
+    "skillsTitle": "Design, code and craft under one roof",
+    "toolsTitle": "Tools and technologies",
+    "values": {
+      "quality": {
+        "title": "Quality first",
+        "description": "Careful implementation and checks before delivery, with room for review and agreed revisions."
+      },
+      "goals": {
+        "title": "Your goals as a starting point",
+        "description": "The scope follows the business, its audience and the result the project should achieve."
+      },
+      "clarity": {
+        "title": "Clear and honest",
+        "description": "Understandable language, a defined scope and price, and progress updates along the way."
+      }
+    }
+  },
+  "contact": {
+    "title": "Let's talk about your project",
+    "description": "A website, an online store, graphics or embroidery? Send an email or share the details through the project inquiry form.",
+    "cta": "Describe your project"
+  }
+}
