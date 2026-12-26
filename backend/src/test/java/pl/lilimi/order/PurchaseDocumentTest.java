@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import jakarta.mail.Multipart;
 
 import jakarta.mail.Session;
@@ -27,6 +28,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class PurchaseDocumentTest {
+
+  private final OrderConfirmationMessageFactory messages =
+    new OrderConfirmationMessageFactory(
+      CustomerMessagesTestSupport.createMessages(),
+      new ShopProperties("Lilimi Studio", "contact@example.com", true)
+    );
+
+  private final PurchaseDocumentPdf renderer = new PurchaseDocumentPdf();
+
   @Test
   void polishSnapshotProducesReadablePdfAndMimeAttachment() throws Exception {
     var order = new Order("pl", new OrderContact("Zażółć Gęślą", "preview@example.com", null),
@@ -35,26 +45,34 @@ class PurchaseDocumentTest {
     ReflectionTestUtils.setField(order, "id", id);
     ReflectionTestUtils.setField(order, "createdAt", Instant.parse("2026-12-01T10:00:00Z"));
     var item = OrderItem.digital(order, 1, "pattern-001", "Leśny smok — wzór haftu", UUID.randomUUID(), 2900);
-    var confirmation = new OrderConfirmationMessageFactory(
-      CustomerMessagesTestSupport.createMessages(),
-      new ShopProperties(
-        "Lilimi Studio",
-        "contact@example.com",
-        true
-      )
-    ).createPurchaseDocument(order, List.of(item),
-      Instant.parse("2026-12-01T10:01:00Z"), true, "Lilimi Studio\n[Dane sprzedawcy do uzupełnienia]", "");
-    var pdf = new PurchaseDocumentPdf().render(confirmation.text());
+
+    var items = List.of(item);
+    var paidAt = Instant.parse("2026-12-01T10:01:00Z");
+    var sellerDetails = "Lilimi Studio\n[Dane sprzedawcy do uzupełnienia]";
+    var paymentMethod = "Karta płatnicza";
+
+    var confirmation = messages.createPurchaseEmail(
+      order, items, paidAt, true, sellerDetails, "", paymentMethod, ""
+    );
+
+    var data = messages.createPurchaseDocumentData(
+      order, items, paidAt, true, sellerDetails, "", paymentMethod
+    );
+
+    var pdf = renderer.render(data);
     try (var document = Loader.loadPDF(pdf)) {
       var text = new PDFTextStripper().getText(document);
-      assertThat(text).contains("Potwierdzenie zakupu", "TRYB TESTOWY", "Zażółć Gęślą",
-        "Leśny smok", "29,00 PLN", "2026-12-01 11:01:00 +01:00");
+      assertThat(text).contains(
+        "Dowód sprzedaży",
+        "TRYB TESTOWY",
+        "Zażółć Gęślą",
+        "Leśny smok",
+        "29,00 PLN",
+        "2026-12-01 11:01"
+      );
     }
-    var previewDir = System.getProperty("purchase.preview.dir");
-    if (previewDir != null) {
-      Files.createDirectories(Path.of(previewDir));
-      Files.write(Path.of(previewDir, "Lilimi-zakup-testowy.pdf"), pdf);
-    }
+    savePreview("Lilimi-zakup-testowy.pdf", pdf);
+
     @SuppressWarnings("unchecked")
     var provider = (ObjectProvider<JavaMailSender>) mock(ObjectProvider.class);
     var sender = mock(JavaMailSender.class);
@@ -79,11 +97,41 @@ class PurchaseDocumentTest {
 
   @Test
   void longTextAndUnsupportedSymbolsCanBeRenderedAcrossPages() throws Exception {
-    var text = "Potwierdzenie zakupu\n" + "Żółty produkt 😀 " .repeat(1200) + "\nKONIEC";
-    var pdf = new PurchaseDocumentPdf().render(text);
+    var order = new Order(
+      "pl",
+      new OrderContact("Jan Kowalski", "preview@example.com", null),
+      OrderDelivery.digital(),
+      2900,
+      0
+    );
+
+    var createdAt = Instant.parse("2026-12-01T10:00:00Z");
+    ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
+    ReflectionTestUtils.setField(order, "createdAt", createdAt);
+
+    var item = OrderItem.digital(
+      order, 1, "pattern-001", "Wzór haftu", UUID.randomUUID(), 2900
+    );
+
+    var footer = "Żółty produkt 😀 ".repeat(1200) + "\nKONIEC";
+
+    var data = messages.createPurchaseDocumentData(
+      order,
+      List.of(item),
+      createdAt.plusSeconds(60),
+      true,
+      "Lilimi Studio",
+      footer,
+      "Karta płatnicza"
+    );
+
+    var pdf = renderer.render(data);
+
     try (var document = Loader.loadPDF(pdf)) {
       assertThat(document.getNumberOfPages()).isGreaterThan(1);
-      assertThat(new PDFTextStripper().getText(document)).contains("KONIEC", "Żółty produkt");
+
+      var text = new PDFTextStripper().getText(document);
+      assertThat(text).contains("Żółty produkt", "KONIEC");
     }
   }
 
@@ -100,27 +148,66 @@ class PurchaseDocumentTest {
       "pattern-001", "Forest dragon", "women", "M", "black", "small-front", 2, 29900);
     var physical = OrderItem.physical(order, 2, "physical-001", "Mug", Map.of("Capacity", "300 ml"), 1, 4000);
     var digital = OrderItem.digital(order, 3, "pattern-001", "Forest dragon ZIP", UUID.randomUUID(), 2900);
-    var message = new OrderConfirmationMessageFactory(
-      CustomerMessagesTestSupport.createMessages(),
-      new ShopProperties(
-        "Lilimi Studio",
-        "contact@example.com",
-        true
-      )
-    ).createPurchaseDocument(order,
-      List.of(garment, physical, digital), date.plusSeconds(60), true, "Lilimi Studio", "Contact us by email.");
-    assertThat(message.text()).contains("Quantity: 2", "Size: M", "Colour: Black",
-      "Embroidery: Small front embroidery", "Variant: Capacity: 300 ml",
-      "Total: 679.00 PLN", "Delivery: 12.00 PLN", "Address: Testowa 12", "Courier: InPost");
-    var pdf = new PurchaseDocumentPdf().render(message.text());
+
+    var items = List.of(garment, physical, digital);
+    var paidAt = date.plusSeconds(60);
+    var sellerDetails = "Lilimi Studio";
+    var footer = "Contact us by email.";
+    var paymentMethod = "Card";
+
+    var message = messages.createPurchaseEmail(
+      order, items, paidAt, true, sellerDetails, footer, paymentMethod, ""
+    );
+
+    assertThat(message.text()).contains(
+      "Quantity: 2",
+      "Size: M",
+      "Colour: Black",
+      "Embroidery: Small front embroidery",
+      "Variant: Capacity: 300 ml",
+      "Total: 679.00 PLN",
+      "Delivery: 12.00 PLN",
+      "Address: Testowa 12",
+      "Courier: InPost"
+    );
+
+    var data = messages.createPurchaseDocumentData(
+      order, items, paidAt, true, sellerDetails, footer, paymentMethod
+    );
+
+    var pdf = renderer.render(data);
+
     try (var document = Loader.loadPDF(pdf)) {
-      assertThat(new PDFTextStripper().getText(document)).contains("Forest dragon ZIP", "679.00 PLN",
-        "Contact us by email.");
+      var text = new PDFTextStripper().getText(document);
+
+      assertThat(text).contains(
+        "Proof of purchase",
+        "Embroidered hoodie",
+        "Size: M",
+        "Colour: Black",
+        "Mug",
+        "Variant: Capacity: 300 ml",
+        "Forest dragon ZIP",
+        "679.00 PLN",
+        "12.00 PLN",
+        "Address: Testowa 12",
+        "Courier: InPost",
+        "Payment method: Card",
+        "Contact us by email."
+      );
     }
+    savePreview("Lilimi-zakup-mieszany-testowy.pdf", pdf);
+  }
+
+  private static void savePreview(String fileName, byte[] pdf) throws IOException {
     var previewDir = System.getProperty("purchase.preview.dir");
-    if (previewDir != null) {
-      Files.write(Path.of(previewDir, "Lilimi-zakup-mieszany-testowy.pdf"), pdf);
+
+    if (previewDir == null || previewDir.isBlank()) {
+      return;
     }
+
+    var directory = Files.createDirectories(Path.of(previewDir));
+    Files.write(directory.resolve(fileName), pdf);
   }
 
   private static byte[] findPdf(Multipart multipart) throws Exception {
