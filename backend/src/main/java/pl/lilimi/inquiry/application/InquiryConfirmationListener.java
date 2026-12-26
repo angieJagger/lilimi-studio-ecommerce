@@ -13,14 +13,16 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import pl.lilimi.inquiry.persistence.InquiryConfirmationEmailRepository;
+import pl.lilimi.inquiry.persistence.InquiryConfirmationEmailRepository.ScheduledConfirmation;
 
 import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.UUID;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 public class InquiryConfirmationListener {
 
@@ -34,18 +36,22 @@ public class InquiryConfirmationListener {
   private final InquiryConfirmationEmailRepository queue;
   private final TaskScheduler scheduler;
   private final Clock clock;
+  private final int recoveryBatchSize;
   private final Set<UUID> scheduled = ConcurrentHashMap.newKeySet();
+  private Optional<RecoveryCursor> recoveryCursor = Optional.empty();
 
   public InquiryConfirmationListener(
     InquiryConfirmationEmailProcessor processor,
     InquiryConfirmationEmailRepository queue,
     TaskScheduler scheduler,
-    Clock clock
+    Clock clock,
+    int recoveryBatchSize
   ) {
     this.processor = processor;
     this.queue = queue;
     this.scheduler = scheduler;
     this.clock = clock;
+    this.recoveryBatchSize = recoveryBatchSize;
   }
 
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -57,18 +63,60 @@ public class InquiryConfirmationListener {
 
   @EventListener(ApplicationReadyEvent.class)
   public void recoverAfterRestart() {
-    recoverUnfinishedConfirmations(1);
+    recoverUnfinishedConfirmations(Optional.empty(), 1);
   }
 
-  private void recoverUnfinishedConfirmations(int attempt) {
+  public void recoverDueConfirmations() {
     try {
-      var unfinished = queue.findUnfinishedConfirmations();
+      var cutoff = recoveryCursor
+        .map(RecoveryCursor::cutoff)
+        .orElseGet(clock::instant);
 
-      for (var confirmation : unfinished) {
+      var confirmations = queue.findDueConfirmations(
+        cutoff,
+        recoveryCursor.map(RecoveryCursor::lastConfirmation),
+        recoveryBatchSize
+      );
+
+      for (var confirmation : confirmations) {
         schedule(
           confirmation.inquiryId(),
           confirmation.nextRunAt()
         );
+      }
+
+      recoveryCursor = confirmations.size() == recoveryBatchSize
+        ? Optional.of(new RecoveryCursor(cutoff, confirmations.getLast()))
+        : Optional.empty();
+
+    } catch (
+      DataAccessResourceFailureException
+      | TransientDataAccessException
+      | CannotCreateTransactionException exception
+    ) {
+      log.warn(
+        "Scheduled inquiry confirmation recovery failed: errorType={}",
+        exception.getClass().getSimpleName()
+      );
+    }
+  }
+
+  private void recoverUnfinishedConfirmations(
+    Optional<ScheduledConfirmation> cursor,
+    int attempt
+  ) {
+    try {
+      var batch = queue.findUnfinishedBatch(cursor, recoveryBatchSize);
+
+      for (var confirmation : batch) {
+        schedule(
+          confirmation.inquiryId(),
+          confirmation.nextRunAt()
+        );
+      }
+
+      if (batch.size() == recoveryBatchSize) {
+        scheduleNextBatch(batch.getLast());
       }
     } catch (
       DataAccessResourceFailureException
@@ -81,11 +129,28 @@ public class InquiryConfirmationListener {
         exception.getClass().getSimpleName()
       );
 
-      scheduleRecoveryRetry(attempt);
+      scheduleRecoveryRetry(cursor, attempt);
     }
   }
 
-  private void scheduleRecoveryRetry(int attempt) {
+  private void scheduleNextBatch(ScheduledConfirmation last) {
+    try {
+      scheduler.schedule(
+        () -> recoverUnfinishedConfirmations(Optional.of(last), 1),
+        last.nextRunAt()
+      );
+    } catch (RejectedExecutionException exception) {
+      log.error(
+        "Next inquiry confirmation batch scheduling rejected: errorType={}",
+        exception.getClass().getSimpleName()
+      );
+    }
+  }
+
+  private void scheduleRecoveryRetry(
+    Optional<ScheduledConfirmation> cursor,
+    int attempt
+  ) {
     if (attempt >= MAX_RECOVERY_ATTEMPTS) {
       log.error("Inquiry confirmation recovery attempts exhausted");
       return;
@@ -93,7 +158,7 @@ public class InquiryConfirmationListener {
 
     try {
       scheduler.schedule(
-        () -> recoverUnfinishedConfirmations(attempt + 1),
+        () -> recoverUnfinishedConfirmations(cursor, attempt + 1),
         clock.instant().plus(RECOVERY_DELAY)
       );
     } catch (RejectedExecutionException exception) {
@@ -123,30 +188,29 @@ public class InquiryConfirmationListener {
   }
 
   private void execute(UUID inquiryId) {
-    Instant retryAt = null;
+    Optional<Instant> nextRun;
 
     try {
       processor.process(inquiryId);
-
-      retryAt = queue.findNextRunAt(inquiryId).orElse(null);
-
-      if (retryAt != null && !retryAt.isAfter(clock.instant())) {
-        retryAt = clock.instant().plus(RECOVERY_DELAY);
-      }
+      nextRun = queue.findNextRunAt(inquiryId);
     } catch (RuntimeException exception) {
       log.warn(
         "Inquiry confirmation processing interrupted: inquiryId={}, errorType={}",
         inquiryId,
         exception.getClass().getSimpleName()
       );
-
-      retryAt = clock.instant().plus(RECOVERY_DELAY);
+      return;
     } finally {
       scheduled.remove(inquiryId);
-
-      if (retryAt != null) {
-        schedule(inquiryId, retryAt);
-      }
     }
+
+    nextRun
+      .filter(nextRunAt -> nextRunAt.isAfter(clock.instant()))
+      .ifPresent(nextRunAt -> schedule(inquiryId, nextRunAt));
   }
+
+  private record RecoveryCursor(
+    Instant cutoff,
+    ScheduledConfirmation lastConfirmation
+  ) {}
 }

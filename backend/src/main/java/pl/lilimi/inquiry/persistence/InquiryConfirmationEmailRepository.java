@@ -158,21 +158,91 @@ public class InquiryConfirmationEmailRepository {
   }
 
   @Transactional(readOnly = true)
-  public List<ScheduledConfirmation> findUnfinishedConfirmations() {
+  public List<ScheduledConfirmation> findUnfinishedBatch(
+    Optional<ScheduledConfirmation> cursor,
+    int limit
+  ) {
+    Objects.requireNonNull(cursor, "Cursor is required");
+
+    if (limit <= 0) {
+      throw new IllegalArgumentException("Limit must be positive");
+    }
+
     return jdbc.query("""
-    SELECT inquiry_id,
-           CASE
-             WHEN status = 'PENDING' THEN available_at
-             WHEN status = 'PROCESSING' THEN lease_until
-           END AS next_run_at
-    FROM inquiry_confirmation_emails
-    WHERE status IN ('PENDING', 'PROCESSING')
+    SELECT inquiry_id, next_run_at
+    FROM (
+      SELECT inquiry_id,
+             COALESCE(lease_until, available_at) AS next_run_at
+      FROM inquiry_confirmation_emails
+      WHERE status IN ('PENDING', 'PROCESSING')
+    ) unfinished
+    WHERE (? OR (next_run_at, inquiry_id) > (?, ?))
     ORDER BY next_run_at, inquiry_id
+    LIMIT ?
     """,
       (rs, _) -> new ScheduledConfirmation(
         rs.getObject("inquiry_id", UUID.class),
         rs.getTimestamp("next_run_at").toInstant()
-      )
+      ),
+      cursor.isEmpty(),
+      cursor.map(ScheduledConfirmation::nextRunAt)
+        .map(Timestamp::from)
+        .orElse(null),
+      cursor.map(ScheduledConfirmation::inquiryId)
+        .orElse(null),
+      limit
+    );
+  }
+
+  @Transactional(readOnly = true)
+  public List<ScheduledConfirmation> findDueConfirmations(
+    Instant now,
+    int limit
+  ) {
+    return findDueConfirmations(now, Optional.empty(), limit);
+  }
+
+  @Transactional(readOnly = true)
+  public List<ScheduledConfirmation> findDueConfirmations(
+    Instant now,
+    Optional<ScheduledConfirmation> cursor,
+    int limit
+  ) {
+    Objects.requireNonNull(now, "Current time is required");
+    Objects.requireNonNull(cursor, "Cursor is required");
+
+    if (limit <= 0) {
+      throw new IllegalArgumentException("Limit must be positive");
+    }
+
+    var timestamp = Timestamp.from(now);
+
+    return jdbc.query("""
+    SELECT inquiry_id, next_run_at
+    FROM (
+      SELECT inquiry_id,
+             COALESCE(lease_until, available_at) AS next_run_at
+      FROM inquiry_confirmation_emails
+      WHERE (status = 'PENDING' AND available_at <= ?)
+         OR (status = 'PROCESSING' AND lease_until <= ?)
+    ) due
+    WHERE (? OR (next_run_at, inquiry_id) > (?, ?))
+    ORDER BY next_run_at, inquiry_id
+    LIMIT ?
+    """,
+      (rs, _) -> new ScheduledConfirmation(
+        rs.getObject("inquiry_id", UUID.class),
+        rs.getTimestamp("next_run_at").toInstant()
+      ),
+      timestamp,
+      timestamp,
+      cursor.isEmpty(),
+      cursor.map(ScheduledConfirmation::nextRunAt)
+        .map(Timestamp::from)
+        .orElse(null),
+      cursor.map(ScheduledConfirmation::inquiryId)
+        .orElse(null),
+      limit
     );
   }
 
