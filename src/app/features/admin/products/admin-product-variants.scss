@@ -5,7 +5,7 @@
 
 .variants__table {
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 0.75rem;
 }
 
@@ -19,7 +19,7 @@ th,
 td {
   padding: 0.875rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
 }
 
 tbody tr:last-child td {
@@ -48,7 +48,7 @@ button:disabled {
 
 button:focus-visible,
 .variants__table:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 3px;
 }
 
@@ -59,7 +59,7 @@ button:focus-visible,
 fieldset {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 0.75rem;
 }
 
