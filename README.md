@@ -1,5 +1,7 @@
 # Lilimi Studio
 
+[![License](https://img.shields.io/badge/license-Proprietary-6B487F)](LICENSE)
+
 A full-stack application combining a digital embroidery shop, embroidered products and custom service inquiries.
 
 I am building Lilimi Studio for my own planned business. I design the interface and develop the Angular frontend, Spring Boot backend, database, tests and deployment infrastructure.
@@ -131,3 +133,15 @@ The project covers both interface design and implementation. README screenshots 
 - Extend local multi-instance testing to load balancing and concurrent workloads before adding cloud infrastructure.
 
 [Detailed features and implementation notes](docs/PROJECT_GUIDE.md)
+
+## License
+
+Copyright © 2026 Angelika Pawluk. All rights reserved.
+
+Lilimi Studio is proprietary software made publicly available for portfolio presentation, recruitment and technical evaluation. You may download and run the application locally for personal, non-commercial technical evaluation.
+
+Commercial use, redistribution, modification and reuse in other projects require prior written permission, subject to applicable law and the GitHub Terms of Service. Third-party components remain subject to their own licenses.
+
+For licensing inquiries, contact [contact@lilimistudio.com](mailto:contact@lilimistudio.com).
+
+See [LICENSE](LICENSE) for details.
