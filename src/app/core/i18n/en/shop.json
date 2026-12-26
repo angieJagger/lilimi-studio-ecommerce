@@ -1,0 +1,283 @@
+{
+  "products": {
+    "title": "All products",
+    "digitalType": "Digital download",
+    "physicalType": "Physical product",
+    "priceFrom": "from",
+    "eyebrow": "SHOP",
+    "description": "Explore embroidery patterns and embroidered products available at Lilimi Studio.",
+    "filters": "Filters",
+    "categories": "Categories",
+    "sorting": {
+      "label": "Sort by",
+      "default": "Default",
+      "priceAscending": "Price: low to high",
+      "priceDescending": "Price: high to low"
+    },
+    "resultCount": "Products: {{ count }}",
+    "showMore": "Show more",
+    "visibleCount": "Showing {{ visible }} of {{ total }} products",
+    "loading": "Loading products…",
+    "loadError": "Could not load products. Please try again.",
+    "retry": "Try again",
+    "empty": "There are no products in this category."
+  },
+  "demoProducts": {
+    "forestDragon": {
+      "name": "Forest Dragon embroidery pattern",
+      "type": "Digital file"
+    },
+    "embroideredShirt": {
+      "name": "Embroidered T-shirt",
+      "type": "Physical product",
+      "description": "Made to order",
+      "pricePrefix": "from"
+    }
+  },
+  "productDetail": {
+    "enlargeImage": "Enlarge product image",
+    "closeImage": "Close enlarged image",
+    "galleryLabel": "Product images",
+    "selectImage": "Show image {{ number }}",
+    "detailsTitle": "Product details",
+    "fileFormats": "File formats",
+    "madeToOrder": "Made to order",
+    "personalization": "Personalisation available",
+    "yes": "Yes",
+    "no": "No",
+    "backToProducts": "Back to products",
+    "notFoundTitle": "Product not found",
+    "notFoundDescription": "Check the address or return to the product list.",
+    "askAboutProduct": "Ask about this product",
+    "addToCart": "Add to cart",
+    "goToCart": "Go to cart",
+    "chooseVariantValue": "Choose an option",
+    "physicalAdded": "The product has been added to your cart.",
+    "physicalAddFailed": "Could not add the product. Check the selected options and the cart quantity limit.",
+    "inCart": "This pattern is in your cart.",
+    "relatedTitle": "You may also like",
+    "loading": "Loading product…",
+    "loadError": "Could not load the product. Please try again.",
+    "retry": "Try again",
+    "imageUnavailable": "Product image unavailable"
+  },
+  "configurator": {
+    "title": "Choose your sweatshirt options",
+    "fit": "Fit",
+    "size": "Size",
+    "selectSize": "Select a size",
+    "outOfStock": "out of stock",
+    "variantUnavailable": "This option is temporarily out of stock.",
+    "color": "Colour",
+    "embroidery": "Embroidery size and placement",
+    "price": "Price including embroidery",
+    "fits": {
+      "women": "Women's",
+      "men": "Men's",
+      "children": "Children's"
+    },
+    "colors": {
+      "white": "White",
+      "navy": "Navy",
+      "grey": "Grey",
+      "black": "Black"
+    },
+    "placements": {
+      "chest": "On the chest",
+      "back": "On the back"
+    },
+    "addedCount": "Added to cart. Number of units added: {{ count }}",
+    "loading": "Loading available variants…",
+    "loadError": "Could not load product variants.",
+    "retry": "Try again",
+    "unavailable": "This product currently has no available variants.",
+    "quantityLimitReached": "Your cart already contains the maximum quantity for this configuration: {{ max }}.",
+    "pattern": "Embroidery pattern"
+  },
+  "cart": {
+    "stockCheckFailed": "Could not check availability. Try again.",
+    "stockUnavailable": "This product is currently unavailable.",
+    "stockLimit": "You can currently order up to {{ max }} of this product.",
+    "remove": "Remove",
+    "removeProduct": "Remove from cart: {{ name }}",
+    "summary": "Order summary",
+    "productsSubtotal": "Products",
+    "delivery": "Delivery",
+    "digitalDelivery": "Downloadable files — no delivery charge",
+    "title": "Your cart",
+    "description": "Review your products before proceeding to payment.",
+    "emptyTitle": "Your cart is empty",
+    "emptyDescription": "Browse the collection and find something you like.",
+    "browseProducts": "Browse products",
+    "physicalDelivery": "Delivery cost will be confirmed before payment",
+    "quantity": "Quantity",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
+    "proceedToCheckout": "Proceed to checkout",
+    "pricingLoading": "Loading current prices…",
+    "pricingError": "Could not load product prices.",
+    "retryPricing": "Retry loading prices",
+    "unavailableDigitalProduct": "Unavailable digital product",
+    "productReference": "Product reference",
+    "pricingUnavailable": "At least one product or variant is unavailable. Remove the unavailable item from your cart to continue."
+  },
+  "checkout": {
+    "title": "Order details",
+    "loading": "Loading your cart…",
+    "contactTitle": "Contact details",
+    "backToCart": "Back to cart",
+    "fields": {
+      "fullName": "Full name",
+      "email": "Email address",
+      "phone": "Phone number (optional)"
+    },
+    "order": {
+      "submit": "Place order",
+      "submitting": "Saving order…",
+      "successTitle": "Order saved",
+      "successDescription": "Your order has been saved. Check the summary for its payment status.",
+      "reference": "Order reference"
+    },
+    "orderErrors": {
+      "priceChanged": "Your order total has changed. Check the updated amount before confirming again.",
+      "submissionConflict": "We could not confirm this order attempt. Check your email or order history to avoid placing a duplicate order.",
+      "generic": "Could not confirm your order.",
+      "connection": "Could not receive confirmation. Your order may have been saved.",
+      "unavailable": "A product or selected variant is no longer available. Return to your cart and review its contents.",
+      "delivery": "The delivery method does not match your order. Return to editing your details.",
+      "validation": "Review your order details — some fields are invalid.",
+      "tooManyRequests": "Too many orders in a short time. Please wait before trying again."
+    },
+    "errors": {
+      "nameRequired": "Enter your full name.",
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "addressRequired": "Complete this field.",
+      "postalCodeInvalid": "Enter a postal code in the format 00-001.",
+      "deliveryRequired": "Choose a delivery method."
+    },
+    "delivery": {
+      "title": "Delivery method",
+      "polandOnly": "Delivery within Poland.",
+      "notSelected": "Select a delivery method",
+      "pricePending": "The cost of this delivery method has not been set yet.",
+      "methods": {
+        "dhlCourier": "DHL courier",
+        "dpdCourier": "DPD courier",
+        "inpostCourier": "InPost courier",
+        "inpostLocker": "InPost parcel locker",
+        "priceUnknown": "cost not set"
+      }
+    },
+    "address": {
+      "title": "Delivery address",
+      "country": "Delivery country: Poland",
+      "addressLine1": "Street and building number",
+      "addressLine2": "Apartment / additional address details (optional)",
+      "postalCode": "Postal code",
+      "city": "City or town"
+    },
+    "total": "Total",
+    "totalPending": "Pending delivery cost",
+    "review": {
+      "title": "Review your order details",
+      "continue": "Continue to review",
+      "edit": "Edit details",
+      "products": "Ordered products",
+      "lineTotal": "Line total"
+    },
+    "profileLoading": "Loading your saved details…",
+    "profileLoadFailed": "Your saved details could not be loaded. You can enter them manually."
+  },
+  "checkoutPayment": {
+    "restore": "Check your last guest order",
+    "unavailable": "Payment for this order cannot be resumed in this session. Check your email.",
+    "orderCreated": "Your order has been saved. Payment has not been confirmed yet.",
+    "pay": "Continue to payment",
+    "starting": "Preparing your payment…",
+    "error": "We could not open the payment page. Please try again. Your order has been saved.",
+    "connectionError": "We could not connect to the server. Check your connection and try again.",
+    "alreadyPaid": "Payment for this order has already been confirmed.",
+    "closed": "This payment attempt has ended or expired.",
+    "waiting": "We are waiting for the payment status to be confirmed. Please do not place the order again."
+  },
+  "paymentResult": {
+    "title": "Payment status",
+    "checking": "Checking your payment status…",
+    "pending": "Payment has not been confirmed yet. Confirmation may take a little longer to arrive.",
+    "succeeded": "Payment has been confirmed.",
+    "failed": "This payment attempt was unsuccessful.",
+    "expired": "This payment session has expired.",
+    "cancelled": "You returned from Stripe without completing the process. Returning alone does not cancel your order or payment session.",
+    "refresh": "Check again",
+    "invalidLink": "This link does not contain a valid payment identifier.",
+    "accessError": "We cannot access this payment. Sign in to the account used to place the order, or use the browser with your active guest session.",
+    "connectionError": "We could not check your payment status. Please try again. This message does not mean your payment failed.",
+    "notice": "Please do not place the same order again. Orders linked to your account are available in your customer panel.",
+    "orders": "My orders",
+    "products": "Browse products"
+  },
+  "orderPayment": {
+    "title": "Payment",
+    "resume": "Complete payment",
+    "resuming": "Preparing your payment…",
+    "error": "We could not open the payment page. Please try again. Do not place a new order.",
+    "connectionError": "We could not connect to the server. Please retry payment for this same order.",
+    "sessionClosed": "The previous attempt ended or expired. Click again to start a new payment for this order.",
+    "stateChanged": "The order or payment state changed. We refreshed the order details.",
+    "statuses": {
+      "unpaid": "Unpaid",
+      "pending": "Awaiting confirmation",
+      "succeeded": "Confirmed",
+      "failed": "Failed",
+      "expired": "Session expired",
+      "unknown": "Status unavailable"
+    }
+  },
+  "digitalDownloads": {
+    "title": "Downloads",
+    "loading": "Loading files…",
+    "retry": "Try again",
+    "version": "Version",
+    "download": "Download ZIP",
+    "downloadProduct": "Download ZIP: {{name}}",
+    "empty": "This order has no assigned files available for download.",
+    "errors": {
+      "accessDenied": "The files for this order cannot be accessed. Sign in to the account used for the purchase. For a guest purchase, use the same browser with the purchase session still active.",
+      "unavailable": "The files are unavailable. The order must be paid and must not be cancelled.",
+      "loadFailed": "Could not load the file list. Please try again."
+    }
+  },
+  "downloadLink": {
+    "title": "Your downloads",
+    "description": "Digital files assigned to your paid order.",
+    "downloading": "Downloading…",
+    "help": "If you need help, contact:",
+    "errors": {
+      "invalidLink": "This link is invalid, expired or revoked. If you have an account, check the files in your order details. You can also contact Lilimi Studio.",
+      "unavailable": "Downloads are unavailable. The order may have been cancelled or payment has not been confirmed.",
+      "loadFailed": "We could not load your files. Please try again.",
+      "downloadFailed": "We could not download the file. Please try again."
+    }
+  },
+  "resendDownloadLink": {
+    "title": "Request a new download link",
+    "description": "Enter your order reference and the email address used at checkout.",
+    "orderId": "Order reference",
+    "orderHint": "You can find it in your order confirmation email.",
+    "email": "Email used at checkout",
+    "submit": "Send a new link",
+    "sending": "Sending…",
+    "confirmation": "If the details match a paid order containing digital files, we will email a download link. If an email is already queued or one was sent recently, no additional request will be queued.",
+    "checkSpam": "Please also check your spam folder. The new link will be valid for 7 days. Earlier links keep their original expiry dates.",
+    "accountOrders": "Check orders in your account",
+    "errors": {
+      "orderId": "Enter a valid order reference.",
+      "email": "Enter a valid email address.",
+      "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+      "invalidData": "Check your order reference and email address.",
+      "session": "Refresh the page and try again.",
+      "failed": "We could not request the email. Please try again later."
+    }
+  }
+}

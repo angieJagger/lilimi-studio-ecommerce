@@ -1,12 +1,12 @@
 package pl.lilimi.payment.stripe;
 
 import com.stripe.param.checkout.SessionCreateParams;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderItem;
 import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.domain.PaymentAttemptStatus;
+import pl.lilimi.shop.PublicSiteProperties;
 
 import java.util.Comparator;
 import java.util.List;
@@ -19,10 +19,9 @@ public class StripeCheckoutParamsFactory {
   private final String publicBaseUrl;
 
   public StripeCheckoutParamsFactory(
-    @Value("${lilimi.public-base-url:https://lilimistudio.com}")
-    String publicBaseUrl
+    PublicSiteProperties site
   ) {
-    this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
+    this.publicBaseUrl = site.publicBaseUrl();
   }
 
   public SessionCreateParams create(

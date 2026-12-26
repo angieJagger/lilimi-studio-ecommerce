@@ -21,7 +21,7 @@
   align-items: center;
   gap: var(--spacing-24);
   padding: var(--spacing-40) var(--spacing-24);
-  background-color: var(--surface-brand-soft);
+  background-color: var(--surface-default);
   border-radius: var(--radius-12);
   text-align: center;
 
@@ -55,7 +55,7 @@
   gap: var(--spacing-16);
   padding: var(--spacing-16);
   background-color: rgb(243 238 252 / 35%);
-  border: 1px solid var(--border-brand-soft);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-12);
 }
 

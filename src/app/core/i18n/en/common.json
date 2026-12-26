@@ -1,0 +1,70 @@
+{
+  "shopMode": {
+    "title": "Demo store",
+    "notice": "Demo store. Orders are for testing only and will not be fulfilled. No real money is charged; use test payment details only."
+  },
+  "nav": {
+    "projects": "Work",
+    "patterns": "Embroidery patterns",
+    "embroideredProducts": "Embroidered products",
+    "digitizing": "Embroidery digitizing",
+    "websites": "Websites",
+    "cartWithCount": "Cart. Number of products: {{ count }}",
+    "cart": "Cart",
+    "account": "Account",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "mainNavigation": "Main navigation",
+    "services": "Services",
+    "shop": "Shop",
+    "about": "About Lilimi",
+    "contact": "Contact",
+    "accountLink": "My account",
+    "signIn": "Sign in",
+    "user": "User"
+  },
+  "language": {
+    "switchLabel": "Switch to Polish"
+  },
+  "footer": {
+    "description": "Interface design, web development, WordPress and WooCommerce, graphic design, and embroidery digitizing. Explore embroidery patterns and embroidered products in the shop.",
+    "offerTitle": "Offer",
+    "informationTitle": "Information",
+    "about": "About us",
+    "contact": "Contact",
+    "terms": "Terms and conditions",
+    "privacy": "Privacy policy"
+  },
+  "turnstile": {
+    "loading": "Loading verification…",
+    "unavailable": "Verification could not be started. Please try again.",
+    "retry": "Retry verification",
+    "rejected": "Verification expired or failed. Please try again."
+  },
+  "errors": {
+    "unavailable": {
+      "documentTitle": "Temporarily unavailable | Lilimi Studio",
+      "label": "Error 503 · Service unavailable",
+      "title": "The site is temporarily unavailable.",
+      "description": "Please try again in a few minutes. If the problem persists, contact us.",
+      "primary": "Try again",
+      "secondary": "Contact us"
+    },
+    "forbidden": {
+      "documentTitle": "Access denied | Lilimi Studio",
+      "label": "Error 403 · Access denied",
+      "title": "This page requires access.",
+      "description": "You don't have permission to view this page. Sign in with the right account or go back to the homepage.",
+      "primary": "Sign in",
+      "secondary": "Homepage"
+    },
+    "notFound": {
+      "documentTitle": "Page not found | Lilimi Studio",
+      "label": "Error 404 · Not found",
+      "title": "We couldn't find this page.",
+      "description": "The address may have changed or the page has been removed. Go back to the start or browse our services.",
+      "primary": "Back to the homepage",
+      "secondary": "See services"
+    }
+  }
+}

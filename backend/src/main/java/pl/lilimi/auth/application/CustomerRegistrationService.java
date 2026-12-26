@@ -19,13 +19,13 @@ public class CustomerRegistrationService {
   private final UserAccountRepository accounts;
   private final PasswordEncoder passwordEncoder;
   private final EmailVerificationService verificationService;
-  private final EmailVerificationMailService mailService;
+  private final AccountMailService mailService;
 
   public CustomerRegistrationService(
     UserAccountRepository accounts,
     PasswordEncoder passwordEncoder,
     EmailVerificationService verificationService,
-    EmailVerificationMailService mailService
+    AccountMailService mailService
   ) {
     this.accounts = accounts;
     this.passwordEncoder = passwordEncoder;
@@ -61,7 +61,7 @@ public class CustomerRegistrationService {
 
     String token = verificationService.issueToken(account.getId());
 
-    mailService.send(
+    mailService.sendEmailVerification(
       account.getEmail(),
       token,
       request.resolvedLanguage()

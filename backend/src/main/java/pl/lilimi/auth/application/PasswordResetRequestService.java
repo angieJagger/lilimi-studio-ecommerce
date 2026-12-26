@@ -20,14 +20,14 @@ public class PasswordResetRequestService {
   private final UserAccountRepository accounts;
   private final PasswordResetTokenRepository tokens;
   private final PasswordResetService resetService;
-  private final PasswordResetMailService mailService;
+  private final AccountMailService mailService;
   private final Clock clock;
 
   public PasswordResetRequestService(
     UserAccountRepository accounts,
     PasswordResetTokenRepository tokens,
     PasswordResetService resetService,
-    PasswordResetMailService mailService,
+    AccountMailService mailService,
     Clock clock
   ) {
     this.accounts = accounts;
@@ -74,7 +74,7 @@ public class PasswordResetRequestService {
 
     String token = resetService.issueToken(account.getId());
 
-    mailService.send(
+    mailService.sendPasswordReset(
       account.getEmail(),
       token,
       language == null ? "en" : language

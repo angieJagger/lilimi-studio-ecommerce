@@ -8,7 +8,9 @@ import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
 import pl.lilimi.order.domain.OrderItem;
 import pl.lilimi.CustomerMessagesTestSupport;
+import pl.lilimi.shop.ShopProperties;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,7 +22,11 @@ class OrderConfirmationMessageFactoryTest {
   private final OrderConfirmationMessageFactory factory =
     new OrderConfirmationMessageFactory(
       CustomerMessagesTestSupport.createMessages(),
-      "Lilimi Studio"
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@example.com",
+        true
+      )
     );
 
   @Test
@@ -210,6 +216,44 @@ class OrderConfirmationMessageFactoryTest {
     )
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("Order items must not be empty");
+  }
+
+  @Test
+  void shouldUseConfiguredSellerEmailInPurchaseDocument() {
+    var order = savedOrder(
+      "pl",
+      OrderDelivery.digital(),
+      2900,
+      0
+    );
+
+    var createdAt = Instant.parse("2026-12-01T10:00:00Z");
+    ReflectionTestUtils.setField(order, "createdAt", createdAt);
+
+    var item = OrderItem.digital(
+      order,
+      1,
+      "pattern-001",
+      "Leśny smok",
+      UUID.randomUUID(),
+      2900
+    );
+
+    var document = factory.createPurchaseDocumentData(
+      order,
+      List.of(item),
+      createdAt.plusSeconds(60),
+      true,
+      "Test Shop",
+      "",
+      "card"
+    );
+
+    assertThat(document.sellerEmail())
+      .isEqualTo("contact@example.com");
+
+    assertThat(document.buyerEmail())
+      .isEqualTo("customer@example.com");
   }
 
   private Order savedOrder(

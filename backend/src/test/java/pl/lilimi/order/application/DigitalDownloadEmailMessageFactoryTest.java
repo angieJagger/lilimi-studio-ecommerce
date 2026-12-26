@@ -1,13 +1,13 @@
 package pl.lilimi.order.application;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.context.support.ResourceBundleMessageSource;
 
-
-import pl.lilimi.shared.i18n.CustomerMessages;
+import pl.lilimi.CustomerMessagesTestSupport;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
+import pl.lilimi.shop.PublicSiteProperties;
+import pl.lilimi.shop.ShopProperties;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -107,26 +107,6 @@ class DigitalDownloadEmailMessageFactoryTest {
       );
   }
 
-  @Test
-  void shouldRejectInvalidPublicAddresses() {
-    String[] addresses = {
-      "http://lilimistudio.com",
-      "https://user@lilimistudio.com",
-      "https://lilimistudio.com?redirect=other",
-      "https://lilimistudio.com#fragment",
-      "https://lilimistudio.com/unexpected",
-      "/relative",
-    };
-
-    for (String address : addresses) {
-      assertThatIllegalArgumentException()
-        .as("Address: %s", address)
-        .isThrownBy(() ->
-          createFactory(address)
-        );
-    }
-  }
-
   private Order createOrder(String language) {
     var order = mock(Order.class);
 
@@ -152,16 +132,14 @@ class DigitalDownloadEmailMessageFactoryTest {
   private DigitalDownloadEmailMessageFactory createFactory(
     String publicBaseUrl
   ) {
-    var source = new ResourceBundleMessageSource();
-    source.setBasename("i18n/customer-messages");
-    source.setDefaultEncoding("UTF-8");
-    source.setFallbackToSystemLocale(false);
-
     return new DigitalDownloadEmailMessageFactory(
-      publicBaseUrl,
-      new CustomerMessages(source),
-      "Lilimi Studio",
-      "contact@lilimistudio.com"
+      new PublicSiteProperties(publicBaseUrl),
+      CustomerMessagesTestSupport.createMessages(),
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@lilimistudio.com",
+        true
+      )
     );
   }
 }

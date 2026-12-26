@@ -9,10 +9,19 @@ class ShopConfigurationControllerTest {
   @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void shouldExposeConfiguredModeWithoutCaching(boolean demo) {
-    var response = new ShopConfigurationController(demo).configuration();
+    var properties = new ShopProperties(
+      "Test Shop",
+      "contact@example.com",
+      demo
+    );
+
+    var response = new ShopConfigurationController(properties)
+      .configuration();
 
     assertThat(response.getBody()).isNotNull();
     assertThat(response.getBody().demo()).isEqualTo(demo);
     assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
   }
+
+
 }

@@ -20,14 +20,14 @@ public class ResendEmailVerificationService {
   private final UserAccountRepository accounts;
   private final EmailVerificationTokenRepository tokens;
   private final EmailVerificationService verificationService;
-  private final EmailVerificationMailService mailService;
+  private final AccountMailService mailService;
   private final Clock clock;
 
   public ResendEmailVerificationService(
     UserAccountRepository accounts,
     EmailVerificationTokenRepository tokens,
     EmailVerificationService verificationService,
-    EmailVerificationMailService mailService,
+    AccountMailService mailService,
     Clock clock
   ) {
     this.accounts = accounts;
@@ -72,7 +72,7 @@ public class ResendEmailVerificationService {
 
     String token = verificationService.issueToken(account.getId());
 
-    mailService.send(
+    mailService.sendEmailVerification(
       account.getEmail(),
       token,
       language == null ? "en" : language

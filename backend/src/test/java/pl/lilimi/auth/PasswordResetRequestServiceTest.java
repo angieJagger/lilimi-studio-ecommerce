@@ -6,7 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import pl.lilimi.auth.application.PasswordResetMailService;
+import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.auth.application.PasswordResetService;
 import pl.lilimi.auth.application.PasswordResetRequestService;
 import pl.lilimi.auth.domain.UserAccount;
@@ -43,7 +43,7 @@ class PasswordResetRequestServiceTest {
   private PasswordResetService resetService;
 
   @Mock
-  private PasswordResetMailService mailService;
+  private AccountMailService mailService;
 
   private PasswordResetRequestService service;
 
@@ -173,7 +173,7 @@ class PasswordResetRequestServiceTest {
     );
 
     verify(resetService).issueToken(account.getId());
-    verify(mailService).send(EMAIL, token, "pl");
+    verify(mailService).sendPasswordReset(EMAIL, token, "pl");
   }
 
   @Test
@@ -189,7 +189,7 @@ class PasswordResetRequestServiceTest {
 
     service.requestReset(EMAIL, null);
 
-    verify(mailService).send(EMAIL, token, "en");
+    verify(mailService).sendPasswordReset(EMAIL, token, "en");
   }
 
   private UserAccount verifiedAccount() {
