@@ -45,6 +45,12 @@ export class Home {
     section: (typeof primaryStudioServices)[number]['id'];
   }[];
 
+  // Translation keys of the status rows shown in the decorative card previews.
+  protected readonly previewSteps = {
+    automation: ['orderAccepted', 'filesSent', 'notificationDelivered'],
+    maintenance: ['updateInstalled', 'backupCompleted', 'fixDeployed'],
+  } as const;
+
   constructor() {
     // Refresh an earlier catalog snapshot when returning after product edits.
     if (this.catalog.state().status !== 'loading') {

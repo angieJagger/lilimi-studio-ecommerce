@@ -1353,11 +1353,28 @@
       },
       "automation": {
         "title": "Process automation",
-        "description": "Automate order processing, file delivery and notifications."
+        "description": "Order processing, file delivery and notifications without manual work."
       },
       "maintenance": {
         "title": "Support and maintenance",
-        "description": "Updates, bug fixes, performance improvements and design refinements."
+        "description": "Updates, bug fixes and improvements, one-off or as ongoing support."
+      }
+    },
+    "homePreview": {
+      "order": {
+        "label": "New order",
+        "amount": "PLN 249.00",
+        "status": "Paid"
+      },
+      "automation": {
+        "orderAccepted": "Order accepted",
+        "filesSent": "Files sent",
+        "notificationDelivered": "Notification delivered"
+      },
+      "maintenance": {
+        "updateInstalled": "Update installed",
+        "backupCompleted": "Backup completed",
+        "fixDeployed": "Fix deployed"
       }
     },
     "eyebrow": "Services",
