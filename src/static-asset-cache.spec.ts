@@ -21,8 +21,8 @@ describe('getStaticAssetCacheControl', () => {
     'icon.svg',
     'animation.gif',
     'favicon.ico',
-    'lilimi-hero.mp4',
-    'lilimi-hero.webm',
+    'video.mp4',
+    'video.webm',
     'PHOTO.JPG',
   ])('should cache media files for one hour: %s', fileName => {
     expect(getStaticAssetCacheControl(fileName))

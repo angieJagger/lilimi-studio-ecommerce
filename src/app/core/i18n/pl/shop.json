@@ -1,0 +1,283 @@
+{
+  "products": {
+    "title": "Wszystkie produkty",
+    "digitalType": "Plik cyfrowy",
+    "physicalType": "Produkt fizyczny",
+    "priceFrom": "od",
+    "eyebrow": "SKLEP",
+    "description": "Przeglądaj wzory haftów i produkty haftowane dostępne w Lilimi Studio.",
+    "filters": "Filtry",
+    "categories": "Kategorie",
+    "sorting": {
+      "label": "Sortuj",
+      "default": "Domyślnie",
+      "priceAscending": "Cena: rosnąco",
+      "priceDescending": "Cena: malejąco"
+    },
+    "resultCount": "Liczba produktów: {{ count }}",
+    "showMore": "Pokaż więcej",
+    "visibleCount": "Pokazano {{ visible }} z {{ total }} produktów",
+    "loading": "Ładowanie produktów…",
+    "loadError": "Nie udało się pobrać produktów. Spróbuj ponownie.",
+    "retry": "Spróbuj ponownie",
+    "empty": "Brak produktów w tej kategorii."
+  },
+  "demoProducts": {
+    "forestDragon": {
+      "name": "Wzór haftu „Leśny smok”",
+      "type": "Plik cyfrowy"
+    },
+    "embroideredShirt": {
+      "name": "Koszulka z haftem",
+      "type": "Produkt fizyczny",
+      "description": "Wykonywana na zamówienie",
+      "pricePrefix": "od"
+    }
+  },
+  "productDetail": {
+    "enlargeImage": "Powiększ zdjęcie produktu",
+    "closeImage": "Zamknij powiększenie",
+    "galleryLabel": "Zdjęcia produktu",
+    "selectImage": "Pokaż zdjęcie {{ number }}",
+    "detailsTitle": "Szczegóły produktu",
+    "fileFormats": "Formaty plików",
+    "madeToOrder": "Wykonywany na zamówienie",
+    "personalization": "Możliwość personalizacji",
+    "yes": "Tak",
+    "no": "Nie",
+    "backToProducts": "Wróć do produktów",
+    "notFoundTitle": "Nie znaleziono produktu",
+    "notFoundDescription": "Sprawdź adres lub wróć do listy produktów.",
+    "askAboutProduct": "Zapytaj o produkt",
+    "addToCart": "Dodaj do koszyka",
+    "goToCart": "Przejdź do koszyka",
+    "chooseVariantValue": "Wybierz opcję",
+    "physicalAdded": "Produkt został dodany do koszyka.",
+    "physicalAddFailed": "Nie udało się dodać produktu. Sprawdź wariant i limit ilości w koszyku.",
+    "inCart": "Ten wzór jest w Twoim koszyku.",
+    "relatedTitle": "Może Ci się spodobać",
+    "loading": "Ładowanie produktu…",
+    "loadError": "Nie udało się pobrać produktu. Spróbuj ponownie.",
+    "retry": "Spróbuj ponownie",
+    "imageUnavailable": "Zdjęcie produktu niedostępne"
+  },
+  "configurator": {
+    "title": "Wybierz wariant bluzy",
+    "fit": "Krój",
+    "size": "Rozmiar",
+    "selectSize": "Wybierz rozmiar",
+    "outOfStock": "chwilowo niedostępny",
+    "variantUnavailable": "Wybrany wariant jest chwilowo niedostępny.",
+    "color": "Kolor",
+    "embroidery": "Wielkość i miejsce haftu",
+    "price": "Cena produktu z haftem",
+    "fits": {
+      "women": "Damski",
+      "men": "Męski",
+      "children": "Dziecięcy"
+    },
+    "colors": {
+      "white": "Biały",
+      "navy": "Granatowy",
+      "grey": "Szary",
+      "black": "Czarny"
+    },
+    "placements": {
+      "chest": "Na piersi",
+      "back": "Na plecach"
+    },
+    "addedCount": "Dodano do koszyka. Liczba dodanych sztuk: {{ count }}",
+    "loading": "Ładowanie dostępnych wariantów…",
+    "loadError": "Nie udało się pobrać wariantów produktu.",
+    "retry": "Spróbuj ponownie",
+    "unavailable": "Ten produkt nie ma obecnie dostępnych wariantów.",
+    "quantityLimitReached": "W koszyku jest już maksymalna liczba sztuk tej konfiguracji: {{ max }}.",
+    "pattern": "Wzór haftu"
+  },
+  "cart": {
+    "stockCheckFailed": "Nie udało się sprawdzić dostępności. Spróbuj ponownie.",
+    "stockUnavailable": "Produkt jest teraz niedostępny.",
+    "stockLimit": "Tego produktu możesz teraz zamówić maksymalnie {{ max }} szt.",
+    "remove": "Usuń",
+    "removeProduct": "Usuń z koszyka: {{ name }}",
+    "summary": "Podsumowanie",
+    "productsSubtotal": "Produkty",
+    "delivery": "Dostawa",
+    "digitalDelivery": "Pliki do pobrania — bez kosztów dostawy",
+    "title": "Twój koszyk",
+    "description": "Sprawdź produkty przed przejściem do płatności.",
+    "emptyTitle": "Twój koszyk jest pusty",
+    "emptyDescription": "Przejrzyj ofertę i wybierz coś dla siebie.",
+    "browseProducts": "Przeglądaj produkty",
+    "physicalDelivery": "Koszt dostawy zostanie ustalony przed płatnością",
+    "quantity": "Liczba sztuk",
+    "decreaseQuantity": "Zmniejsz liczbę sztuk",
+    "increaseQuantity": "Zwiększ liczbę sztuk",
+    "proceedToCheckout": "Przejdź do zamówienia",
+    "pricingLoading": "Pobieranie aktualnych cen…",
+    "pricingError": "Nie udało się pobrać cen produktów.",
+    "retryPricing": "Pobierz ceny ponownie",
+    "unavailableDigitalProduct": "Niedostępny produkt cyfrowy",
+    "productReference": "Kod produktu",
+    "pricingUnavailable": "Co najmniej jeden produkt lub wariant jest niedostępny. Usuń niedostępną pozycję w koszyku, aby kontynuować."
+  },
+  "checkout": {
+    "title": "Dane zamówienia",
+    "loading": "Wczytywanie koszyka…",
+    "contactTitle": "Dane kontaktowe",
+    "backToCart": "Wróć do koszyka",
+    "fields": {
+      "fullName": "Imię i nazwisko",
+      "email": "Adres e-mail",
+      "phone": "Telefon (opcjonalnie)"
+    },
+    "order": {
+      "submit": "Złóż zamówienie",
+      "submitting": "Zapisywanie zamówienia…",
+      "successTitle": "Zamówienie zapisane",
+      "successDescription": "Zamówienie zostało zapisane. Status płatności sprawdzisz w podsumowaniu.",
+      "reference": "Numer zamówienia"
+    },
+    "orderErrors": {
+      "priceChanged": "Kwota zamówienia się zmieniła. Sprawdź aktualną sumę przed ponownym potwierdzeniem.",
+      "submissionConflict": "Nie udało się potwierdzić tej próby zamówienia. Sprawdź pocztę lub historię zamówień, aby uniknąć podwójnego zakupu.",
+      "generic": "Nie udało się potwierdzić zamówienia.",
+      "connection": "Nie udało się odebrać potwierdzenia. Zamówienie mogło zostać zapisane.",
+      "unavailable": "Produkt lub wybrany wariant jest już niedostępny. Wróć do koszyka i sprawdź jego zawartość.",
+      "delivery": "Dostawa nie pasuje do zamówienia. Wróć do edycji danych.",
+      "validation": "Sprawdź dane zamówienia — niektóre pola są nieprawidłowe.",
+      "tooManyRequests": "Zbyt wiele zamówień w krótkim czasie. Odczekaj przed kolejną próbą."
+    },
+    "errors": {
+      "nameRequired": "Podaj imię i nazwisko.",
+      "emailRequired": "Podaj adres e-mail.",
+      "emailInvalid": "Podaj poprawny adres e-mail.",
+      "addressRequired": "Uzupełnij to pole.",
+      "postalCodeInvalid": "Podaj kod pocztowy w formacie 00-001.",
+      "deliveryRequired": "Wybierz sposób dostawy."
+    },
+    "delivery": {
+      "title": "Sposób dostawy",
+      "polandOnly": "Dostawa na terenie Polski.",
+      "notSelected": "Wybierz sposób dostawy",
+      "pricePending": "Koszt tej metody dostawy nie został jeszcze ustalony.",
+      "methods": {
+        "dhlCourier": "Kurier DHL",
+        "dpdCourier": "Kurier DPD",
+        "inpostCourier": "Kurier InPost",
+        "inpostLocker": "Paczkomat InPost",
+        "priceUnknown": "koszt nieustalony"
+      }
+    },
+    "address": {
+      "title": "Adres dostawy",
+      "country": "Kraj dostawy: Polska",
+      "addressLine1": "Ulica i numer domu",
+      "addressLine2": "Numer mieszkania / dodatkowe dane adresowe (opcjonalnie)",
+      "postalCode": "Kod pocztowy",
+      "city": "Miejscowość"
+    },
+    "total": "Razem",
+    "totalPending": "Oczekuje na koszt dostawy",
+    "review": {
+      "title": "Sprawdź dane zamówienia",
+      "continue": "Przejdź do podsumowania",
+      "edit": "Popraw dane",
+      "products": "Zamawiane produkty",
+      "lineTotal": "Wartość pozycji"
+    },
+    "profileLoading": "Pobieranie zapisanych danych…",
+    "profileLoadFailed": "Nie udało się pobrać zapisanych danych. Możesz wpisać je ręcznie."
+  },
+  "checkoutPayment": {
+    "restore": "Sprawdź ostatnie zamówienie gościa",
+    "unavailable": "Nie można wznowić płatności za to zamówienie w tej sesji. Sprawdź pocztę.",
+    "orderCreated": "Zamówienie zostało zapisane. Płatność nie została jeszcze potwierdzona.",
+    "pay": "Przejdź do płatności",
+    "starting": "Przygotowujemy płatność…",
+    "error": "Nie udało się otworzyć płatności. Spróbuj ponownie. Twoje zamówienie zostało zachowane.",
+    "connectionError": "Nie udało się połączyć z serwerem. Sprawdź połączenie i spróbuj ponownie.",
+    "alreadyPaid": "Płatność za to zamówienie została już potwierdzona.",
+    "closed": "Ta próba płatności została zakończona lub wygasła.",
+    "waiting": "Oczekujemy na potwierdzenie statusu płatności. Nie składaj ponownie zamówienia."
+  },
+  "paymentResult": {
+    "title": "Status płatności",
+    "checking": "Sprawdzamy status płatności…",
+    "pending": "Płatność nie została jeszcze potwierdzona. Potwierdzenie może dotrzeć z opóźnieniem.",
+    "succeeded": "Płatność została potwierdzona.",
+    "failed": "Ta próba płatności zakończyła się niepowodzeniem.",
+    "expired": "Sesja tej płatności wygasła.",
+    "cancelled": "Wrócono ze strony Stripe bez zakończenia procesu. Sam powrót nie anuluje zamówienia ani sesji płatności.",
+    "refresh": "Sprawdź ponownie",
+    "invalidLink": "Link nie zawiera prawidłowego identyfikatora płatności.",
+    "accessError": "Nie można odczytać tej płatności. Zaloguj się na konto, na którym złożono zamówienie, lub użyj przeglądarki z aktywną sesją gościa.",
+    "connectionError": "Nie udało się sprawdzić statusu płatności. Spróbuj ponownie. Ten komunikat nie oznacza, że płatność się nie powiodła.",
+    "notice": "Nie składaj ponownie tego samego zamówienia. Historię zamówień przypisanych do konta znajdziesz w panelu klienta.",
+    "orders": "Moje zamówienia",
+    "products": "Przeglądaj produkty"
+  },
+  "orderPayment": {
+    "title": "Płatność",
+    "resume": "Dokończ płatność",
+    "resuming": "Przygotowujemy płatność…",
+    "error": "Nie udało się otworzyć płatności. Spróbuj ponownie. Nie składaj nowego zamówienia.",
+    "connectionError": "Nie udało się połączyć z serwerem. Spróbuj ponownie dla tego samego zamówienia.",
+    "sessionClosed": "Poprzednia próba zakończyła się lub wygasła. Kliknij ponownie, aby rozpocząć nową płatność dla tego zamówienia.",
+    "stateChanged": "Stan zamówienia lub płatności uległ zmianie. Odświeżyliśmy szczegóły zamówienia.",
+    "statuses": {
+      "unpaid": "Nieopłacona",
+      "pending": "Oczekująca na potwierdzenie",
+      "succeeded": "Potwierdzona",
+      "failed": "Nieudana",
+      "expired": "Sesja wygasła",
+      "unknown": "Status niedostępny"
+    }
+  },
+  "digitalDownloads": {
+    "title": "Pliki do pobrania",
+    "loading": "Ładowanie plików…",
+    "retry": "Spróbuj ponownie",
+    "version": "Wersja",
+    "download": "Pobierz ZIP",
+    "downloadProduct": "Pobierz ZIP: {{name}}",
+    "empty": "To zamówienie nie ma przypisanych plików do pobrania.",
+    "errors": {
+      "accessDenied": "Nie można uzyskać dostępu do plików tego zamówienia. Zaloguj się na konto użyte przy zakupie. Przy zakupie bez konta użyj tej samej przeglądarki z aktywną sesją zakupu.",
+      "unavailable": "Pliki nie są dostępne. Zamówienie musi być opłacone i nie może być anulowane.",
+      "loadFailed": "Nie udało się pobrać listy plików. Spróbuj ponownie."
+    }
+  },
+  "downloadLink": {
+    "title": "Twoje pliki do pobrania",
+    "description": "Pliki cyfrowe przypisane do opłaconego zamówienia.",
+    "downloading": "Pobieranie…",
+    "help": "Jeśli potrzebujesz pomocy, napisz na:",
+    "errors": {
+      "invalidLink": "Link jest nieprawidłowy, wygasł lub został unieważniony. Jeśli masz konto, sprawdź pliki w szczegółach zamówienia. Możesz też skontaktować się z Lilimi Studio.",
+      "unavailable": "Pobieranie jest niedostępne. Zamówienie mogło zostać anulowane lub płatność nie jest potwierdzona.",
+      "loadFailed": "Nie udało się wczytać listy plików. Spróbuj ponownie.",
+      "downloadFailed": "Nie udało się pobrać pliku. Spróbuj ponownie."
+    }
+  },
+  "resendDownloadLink": {
+    "title": "Wyślij nowy link do plików",
+    "description": "Podaj numer zamówienia i adres e-mail użyty przy zakupie.",
+    "orderId": "Numer zamówienia",
+    "orderHint": "Znajdziesz go w wiadomości potwierdzającej zamówienie.",
+    "email": "E-mail podany przy zakupie",
+    "submit": "Wyślij nowy link",
+    "sending": "Wysyłanie…",
+    "confirmation": "Jeśli dane pasują do opłaconego zamówienia z plikami cyfrowymi, wyślemy wiadomość z linkiem. Jeśli wiadomość już oczekuje na wysłanie lub ostatnią wysłano niedawno, kolejne zlecenie nie zostanie dodane.",
+    "checkSpam": "Sprawdź również folder spam. Nowy link będzie ważny przez 7 dni. Wcześniejsze linki zachowują swój termin ważności.",
+    "accountOrders": "Sprawdź zamówienia na swoim koncie",
+    "errors": {
+      "orderId": "Podaj prawidłowy numer zamówienia.",
+      "email": "Podaj prawidłowy adres e-mail.",
+      "rateLimited": "Zbyt wiele prób. Odczekaj kilka minut i spróbuj ponownie.",
+      "invalidData": "Sprawdź numer zamówienia i adres e-mail.",
+      "session": "Odśwież stronę i spróbuj ponownie.",
+      "failed": "Nie udało się zlecić wysyłki. Spróbuj ponownie później."
+    }
+  }
+}

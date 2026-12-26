@@ -14,11 +14,11 @@
 .service-row {
   display: grid;
   gap: 28px;
-  border-top: 1px solid var(--border-brand-soft);
+  border-top: 1px solid var(--border-soft);
   padding-block: 40px;
 }
 .service-row:last-of-type {
-  border-bottom: 1px solid var(--border-brand-soft);
+  border-bottom: 1px solid var(--border-soft);
 }
 .service-row__copy {
   display: flex;

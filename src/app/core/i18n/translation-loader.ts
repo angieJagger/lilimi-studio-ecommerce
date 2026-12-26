@@ -7,9 +7,9 @@ export class TranslationLoader implements TranslocoLoader {
   getTranslation(lang: string): Observable<Translation> {
     switch (lang) {
       case 'pl':
-        return defer(() => import('./pl.json').then(m => m.default));
+        return defer(() => import('./pl').then((m) => m.pl));
       case 'en':
-        return defer(() => import('./en.json').then(m => m.default));
+        return defer(() => import('./en').then((m) => m.en));
       default:
         return throwError(() => new Error(`Unsupported language: ${lang}`));
     }

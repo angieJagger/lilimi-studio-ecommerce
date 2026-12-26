@@ -6,107 +6,70 @@
     <h2 id="offer-title" class="heading-2 offer__title">
       {{ 'studioServices.homeTitle' | transloco }}
     </h2>
-    <div class="offer__board">
-      <svg
-        class="offer__connections"
-        viewBox="0 0 1100 550"
-        preserveAspectRatio="none"
-        fill="none"
-        stroke="white"
-        aria-hidden="true"
-      >
-        <defs>
-          <path
-            id="offer-circuit"
-            pathLength="100"
-            d="M95 120H58Q32 120 32 146V409Q32 478 115 478H945Q1000 478 1000 409V144Q1000 85 930 85H95"
-          />
-        </defs>
-        @for (offset of [0, 8, 16, 24, 32, 40]; track offset) {
-          <g [attr.transform]="'translate(' + offset + ' ' + offset + ')'">
-            <use href="#offer-circuit" stroke-width="1.4" opacity=".53" />
-            <use
-              class="offer__spark"
-              href="#offer-circuit"
-              stroke-width="3"
-              [style.animation-delay.s]="-$index * 0.78"
-            />
-          </g>
-        }
-      </svg>
-      <ol class="offer__grid">
-        @for (card of serviceCards; track card.id) {
-          <li [class]="'offer__item offer__item--' + card.id">
-            <a
-              class="offer-card"
-              [routerLink]="['/', language(), 'services']"
-              [fragment]="'service-' + card.section"
-            >
-              <!--
-                Decorative icons are standalone SVG files loaded through <img>. Referencing
-                gradients in an external sprite with <use> fails in Safari/iOS (the fills vanish).
-              -->
-              @if (card.id === 'websites') {
-                <img
-                  class="offer-card__browser"
-                  src="/images/services/browser.svg"
-                  width="100"
-                  height="90"
-                  alt=""
-                />
-              }
-              <span class="offer-card__art" aria-hidden="true">
-                @switch (card.id) {
-                  @case ('websites') {
-                    <img class="offer-card__layer" src="/images/services/rocket.svg" alt="" />
-                  }
-                  @case ('stores') {
-                    <img class="offer-card__layer" src="/images/services/cart.svg" alt="" />
-                    <img
-                      class="offer-card__wheel offer-card__wheel--rear"
-                      src="/images/services/wheel.svg"
-                      alt=""
-                    />
-                    <img
-                      class="offer-card__wheel offer-card__wheel--front"
-                      src="/images/services/wheel.svg"
-                      alt=""
-                    />
-                  }
-                  @case ('automation') {
-                    <img class="offer-card__layer" src="/images/services/clock.svg" alt="" />
-                    <img
-                      class="offer-card__gear offer-card__gear--large"
-                      src="/images/services/gear.svg"
-                      alt=""
-                    />
-                    <img
-                      class="offer-card__gear offer-card__gear--small"
-                      src="/images/services/gear.svg"
-                      alt=""
-                    />
-                  }
-                  @case ('maintenance') {
-                    <img class="offer-card__layer" src="/images/services/support.svg" alt="" />
-                    <img
-                      class="offer-card__layer offer-card__wrench"
-                      src="/images/services/tool.svg"
-                      alt=""
-                    />
-                  }
-                }
-              </span>
+    <ol class="offer__grid">
+      @for (card of serviceCards; track card.id) {
+        <li [class]="'offer__item offer__item--' + card.id">
+          <a
+            class="offer-card"
+            [routerLink]="['/', language(), 'services']"
+            [fragment]="'service-' + card.section"
+          >
+            <div class="offer-card__copy">
               <h3 class="offer-card__title">
                 {{ 'studioServices.homeCards.' + card.id + '.title' | transloco }}
               </h3>
               <p class="offer-card__description">
                 {{ 'studioServices.homeCards.' + card.id + '.description' | transloco }}
               </p>
-            </a>
-          </li>
-        }
-      </ol>
-    </div>
+              <span class="offer-card__action">{{ 'studioServices.homeAction' | transloco }}</span>
+            </div>
+            <!-- Decorative interface fragments: hidden from assistive technology. -->
+            <div class="offer-card__preview" aria-hidden="true">
+              @switch (card.id) {
+                @case ('websites') {
+                  <div class="offer-browser">
+                    <div class="offer-browser__bar">
+                      <span class="offer-browser__dots"></span>
+                      <span class="offer-browser__address">lilimistudio.com</span>
+                    </div>
+                    <div class="offer-browser__page">
+                      <p class="offer-browser__headline">
+                        <span>{{ 'home.hero.lead' | transloco }}</span>
+                        <span>{{ 'home.hero.highlight' | transloco }}</span>
+                        <span>{{ 'home.hero.closing' | transloco }}</span>
+                      </p>
+                      <span class="offer-browser__action">
+                        {{ 'home.hero.requestProject' | transloco }}
+                      </span>
+                    </div>
+                  </div>
+                }
+                @case ('stores') {
+                  <div class="offer-order">
+                    <span class="offer-order__label">
+                      {{ 'studioServices.homePreview.order.label' | transloco }}
+                    </span>
+                    <span class="offer-order__amount">
+                      {{ 'studioServices.homePreview.order.amount' | transloco }}
+                    </span>
+                    <span class="offer-status">
+                      {{ 'studioServices.homePreview.order.status' | transloco }}
+                    </span>
+                  </div>
+                }
+                @default {
+                  @for (step of previewSteps[card.id]; track step) {
+                    <span class="offer-status">
+                      {{ 'studioServices.homePreview.' + card.id + '.' + step | transloco }}
+                    </span>
+                  }
+                }
+              }
+            </div>
+          </a>
+        </li>
+      }
+    </ol>
     <section class="studio-extras" aria-labelledby="extra-services-title">
       <h3 id="extra-services-title">{{ 'studioServices.moreTitle' | transloco }}</h3>
       <ul class="studio-extras__grid">

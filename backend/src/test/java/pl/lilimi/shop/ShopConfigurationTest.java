@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 
+import pl.lilimi.shared.mail.InquiryConfirmationProperties;
 import pl.lilimi.shared.mail.MailSenderConfiguration;
 import pl.lilimi.shared.mail.MailSenderProperties;
 
@@ -90,13 +91,29 @@ class ShopConfigurationTest {
       });
   }
 
+  @Test
+  void shouldLoadDefaultInquiryConfirmationConfiguration() {
+    contextRunner.run(context -> {
+      assertThat(context).hasNotFailed();
+
+      var properties = context.getBean(InquiryConfirmationProperties.class);
+
+      assertThat(properties.enabled()).isFalse();
+      assertThat(properties.recoveryIntervalMinutes()).isEqualTo(15);
+      assertThat(properties.recoveryBatchSize()).isEqualTo(50);
+    });
+  }
+
   @ParameterizedTest
   @CsvSource({
     "lilimi.shop.name=, name",
     "lilimi.shop.contact-email=, contactEmail",
     "lilimi.shop.contact-email=invalid-email, contactEmail",
     "lilimi.mail.from=, from",
-    "lilimi.mail.from=invalid-email, from"
+    "lilimi.mail.from=invalid-email, from",
+    "lilimi.mail.inquiry-confirmation.recovery-interval-minutes=0, recoveryIntervalMinutes",
+    "lilimi.mail.inquiry-confirmation.recovery-batch-size=0, recoveryBatchSize",
+    "lilimi.mail.inquiry-confirmation.recovery-batch-size=501, recoveryBatchSize"
   })
   void shouldRejectInvalidConfiguration(
     String property,
