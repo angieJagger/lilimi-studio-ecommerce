@@ -24,8 +24,18 @@
   border-top: 1px solid var(--border-brand-soft);
   padding-top: 44px;
 }
+.offer .studio-eyebrow {
+  text-align: center;
+}
 .offer__title {
-  max-width: 25ch;
+  max-width: 20ch;
+  margin-inline: auto;
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  text-align: center;
+  text-wrap: balance;
 }
 .offer .studio-extras {
   margin-top: 23px;

@@ -48,6 +48,26 @@ describe('Home', () => {
     });
   }
 
+  it('should hide the translated decorative previews from assistive technology', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+
+    for (const language of ['pl', 'en'] as const) {
+      TestBed.inject(TranslocoService).setActiveLang(language);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const previews = Array.from(element.querySelectorAll('.offer-card__preview'));
+
+      expect(previews).toHaveLength(4);
+      for (const preview of previews) {
+        expect(preview.getAttribute('aria-hidden')).toBe('true');
+        expect(preview.textContent?.trim()).toBeTruthy();
+        expect(preview.textContent).not.toMatch(/studioServices\.|home\.hero\./);
+      }
+      expect(element.querySelectorAll('.offer-status')).toHaveLength(7);
+    }
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
