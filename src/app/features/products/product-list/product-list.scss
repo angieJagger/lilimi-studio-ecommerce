@@ -60,7 +60,7 @@
 .product-list__filters {
   display: none;
   padding: var(--spacing-24);
-  border: 1px solid var(--border-brand-soft);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-12);
   background-color: rgb(243 238 252 / 35%);
   box-shadow: 0 8px 20px -10px rgb(48 40 61 / 22%);
@@ -302,7 +302,7 @@
   }
 
   .product-list__filter-toggle[aria-expanded='true'] {
-    background-color: var(--surface-brand-soft);
+    background-color: var(--surface-default);
     border-color: var(--brand-primary);
   }
 }

@@ -1,29 +1,7 @@
-.offer__board {
-  position: relative;
-  isolation: isolate;
-  margin-top: 32px;
-}
-
-.offer__connections {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.offer__spark {
-  stroke-dasharray: 1 99;
-  opacity: 0.72;
-  filter: drop-shadow(0 0 5px white);
-}
-
 .offer__grid {
   display: grid;
-  gap: clamp(18px, 2.1vw, 30px);
-  margin: 0;
+  gap: clamp(12px, 1.6vw, 20px);
+  margin: clamp(32px, 4vw, 56px) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -31,23 +9,18 @@
 .offer__item {
   display: grid;
   min-width: 0;
-  container-type: inline-size;
 }
 
 .offer-card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 5.4cqw;
-  border: 1.5px solid var(--surface-glass-border-color);
-  border-top-color: var(--surface-glass-border-top-color);
-  border-radius: clamp(17px, 1.8vw, 25px);
+  gap: 32px;
+  overflow: hidden;
+  padding: clamp(28px, 3.4vw, 44px) clamp(24px, 3.4vw, 44px) 0;
+  border-radius: clamp(20px, 2.2vw, 28px);
   color: var(--text-primary);
+  background: var(--neutral-50);
   text-decoration: none;
-  background: linear-gradient(138deg, rgb(250 247 253 / 76%), rgb(243 238 252 / 54%));
-  backdrop-filter: blur(var(--surface-glass-blur));
-  box-shadow: var(--surface-glass-shadow), inset 0 1px 3px rgb(255 255 255 / 55%);
 
   &:focus-visible {
     outline: 3px solid var(--brand-primary);
@@ -57,274 +30,295 @@
 
 .offer-card__title {
   margin: 0;
-  max-width: 65%;
-  font-size: clamp(1.25rem, 6.6cqw, 2.375rem);
-  font-weight: 800;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 750;
   line-height: 1.08;
-  letter-spacing: -0.048em;
+  letter-spacing: -0.04em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 
 .offer-card__description {
-  margin: 0.65em 0 0;
-  max-width: 85%;
-  font-size: clamp(0.9375rem, 3.28cqw, 1.125rem);
-  line-height: 1.4;
-  font-weight: 540;
+  max-width: 46ch;
+  margin: 14px 0 0;
   color: var(--text-secondary);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  font-weight: 500;
+  line-height: 1.5;
   text-wrap: pretty;
 }
 
-.offer-card__art,
-.offer-card__browser {
-  display: block;
-  filter: drop-shadow(0 8px 6px rgb(69 49 81 / 18%));
-  pointer-events: none;
-}
+// Always visible, so the card reads as a link on touch screens too.
+.offer-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--brand-primary);
+  font-size: 1rem;
+  font-weight: 700;
 
-.offer-card__browser {
-  width: 20%;
-  margin: -2% 0 2.4% -1%;
-}
-
-.offer-card__art {
-  position: absolute;
-  width: 36%;
-  aspect-ratio: 1;
-  top: 7%;
-  right: 3%;
-}
-
-// Icon layers are separate <img> SVG files. Positions are percentages of the square art box
-// (200 x 200 design units): a full layer file adds 25% padding on every side, so shadows and
-// the rotated rocket are not clipped.
-.offer-card__layer {
-  position: absolute;
-  top: -25%;
-  left: -25%;
-  width: 150%;
-  height: 150%;
-  max-width: none;
-}
-
-.offer-card__wheel,
-.offer-card__gear {
-  position: absolute;
-  max-width: none;
-}
-
-.offer-card__wheel {
-  top: 80.5%;
-  width: 12%;
-  height: 12%;
-
-  &--rear {
-    left: 30.5%;
-  }
-
-  &--front {
-    left: 63.5%;
+  &::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
   }
 }
 
-.offer-card__gear {
-  &--large {
-    top: 34.385%;
-    left: 7.385%;
-    width: 51.23%;
-    height: 51.23%;
-  }
+.offer__item--websites .offer-card__action {
+  color: var(--lilac-300);
+}
 
-  &--small {
-    top: 55.61%;
-    left: 56.61%;
-    width: 34.78%;
-    height: 34.78%;
-    rotate: 25deg;
+.offer__item--automation .offer-card__action {
+  color: var(--lilac-50);
+}
+
+.offer-card__preview {
+  margin-top: auto;
+}
+
+// One row of a preview: a label with a check mark drawn in the current text color.
+.offer-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 15px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+
+  &::after {
+    content: '';
+    flex-shrink: 0;
+    width: 6px;
+    height: 11px;
+    margin-right: 5px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
   }
 }
 
-.offer__item--stores,
-.offer__item--automation {
-  .offer-card {
-    padding: 7cqw;
-  }
+// Websites: the leading dark card with a cropped browser window.
+.offer__item--websites .offer-card {
+  align-items: center;
+  color: var(--text-inverse);
+  background: var(--surface-inverse);
+  text-align: center;
 
   .offer-card__title {
-    max-width: 72%;
-    font-size: clamp(1.125rem, 7.7cqw, 2.0625rem);
+    font-size: clamp(2rem, 4.6vw, 3.5rem);
   }
 
   .offer-card__description {
-    max-width: 74%;
-    font-size: clamp(0.875rem, 4.2cqw, 1.0625rem);
+    margin-inline: auto;
+    color: var(--text-inverse-secondary);
   }
 
-  .offer-card__art {
-    width: 26%;
+  .offer-card__preview {
+    width: min(100%, 820px);
   }
 }
 
-.offer__item--websites .offer-card__description {
-  max-width: 64%;
+.offer-browser {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: #0b0722; // Matches the night background of the hero animation.
+  text-align: left;
 }
 
-.offer__item--maintenance {
-  .offer-card__art {
-    width: 38%;
-    top: 50%;
-    transform: translateY(-50%);
+.offer-browser__bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--ink-800);
+}
+
+.offer-browser__dots {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--border-default);
+  box-shadow:
+    15px 0 var(--neutral-600),
+    30px 0 var(--neutral-600);
+}
+
+.offer-browser__address {
+  color: var(--text-inverse-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.offer-browser__page {
+  height: clamp(190px, 24vw, 270px);
+  padding: clamp(24px, 4vw, 48px) clamp(20px, 4vw, 48px) 0;
+}
+
+.offer-browser__headline {
+  margin: 0 0 clamp(18px, 2vw, 26px);
+  font-size: clamp(1.375rem, 3.4vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+
+  span {
+    display: block;
   }
+
+  span:nth-child(2) {
+    color: var(--lilac-300);
+  }
+}
+
+.offer-browser__action {
+  display: inline-block;
+  padding: 10px 20px;
+  border-radius: var(--radius-full);
+  color: var(--neutral-900);
+  background: var(--lilac-50);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+// Stores: a paid order, cropped by the lower edge of the card.
+.offer-order {
+  padding: 24px 26px 10px;
+  border: 1px solid var(--border-soft);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--white);
+}
+
+.offer-order__label,
+.offer-order__amount {
+  display: block;
+}
+
+.offer-order__label {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.offer-order__amount {
+  font-size: clamp(2.5rem, 4.4vw, 3.5rem);
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -0.05em;
+}
+
+.offer-order .offer-status {
+  color: var(--brand-primary);
+}
+
+// Automation and maintenance: status rows directly on the card.
+.offer__item--automation .offer-card {
+  padding-bottom: 20px;
+  color: var(--white);
+  background: var(--violet-600);
 
   .offer-card__description {
-    max-width: 61%;
+    color: var(--lilac-50);
+  }
+
+  .offer-status {
+    border-top: 1px solid rgb(255 255 255 / 24%);
   }
 }
 
-@media (min-width: 44rem) {
-  // The shared middle row makes the two diagonal cards taller without changing reading order.
+.offer__item--maintenance .offer-card {
+  padding-bottom: 20px;
+  background: color-mix(in srgb, var(--lilac-50) 75%, var(--lilac-300));
+
+  .offer-status {
+    border-top: 1px solid var(--lilac-300);
+    color: var(--brand-primary);
+  }
+}
+
+@media (min-width: 48rem) {
   .offer__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto clamp(44px, 6vw, 78px) auto;
   }
 
-  .offer__item--websites {
-    grid-area: 1 / 1 / 3 / 2;
-  }
-
-  .offer__item--stores {
-    grid-area: 1 / 2;
-  }
-
-  .offer__item--automation {
-    grid-area: 3 / 1;
-    justify-self: end;
-  }
-
+  .offer__item--websites,
   .offer__item--maintenance {
-    grid-area: 2 / 2 / 4 / 3;
+    grid-column: 1 / -1;
   }
 
-  .offer__item--stores,
-  .offer__item--automation {
-    width: clamp(75%, 320px, 96%);
-    min-height: clamp(183px, 15.3vw, 212px);
+  .offer__item--stores .offer-card,
+  .offer__item--automation .offer-card {
+    min-height: 440px;
+  }
+
+  .offer__item--maintenance .offer-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    padding-block: clamp(28px, 3.4vw, 44px);
+  }
+
+  .offer__item--maintenance .offer-status:first-child {
+    border-top: 0;
   }
 }
 
-@media (max-width: 43.999rem) {
-  .offer__connections {
-    display: none;
+@mixin interactive {
+  &:is(:focus-visible, :active) {
+    @content;
   }
 
-  .offer__board::before {
-    content: '';
-    position: absolute;
-    inset: 12% 9%;
-    z-index: -1;
-    border: 2px solid #fff9;
-    border-radius: 28px;
-    box-shadow: 0 0 13px white;
-  }
-
-  .offer__item--stores,
-  .offer__item--automation {
-    width: 94%;
-  }
-
-  .offer__item--automation {
-    justify-self: end;
-  }
-
-  // The icon sits in the top-right corner of the card, so the text has to stop
-  // before it (the card grows taller instead of the text running under the icon).
-  .offer__item--stores,
-  .offer__item--automation {
-    .offer-card__description {
-      max-width: 70%;
+  // Touch screens keep :hover after a tap, so it is limited to a mouse or trackpad.
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @content;
     }
   }
+}
 
-  .offer__item--websites .offer-card__description {
-    max-width: 62%;
+.offer-card {
+  @include interactive {
+    .offer-card__action {
+      text-decoration: underline;
+      text-underline-offset: 5px;
+    }
   }
 }
 
-// The support card is a short, wide card here; keep its larger icon inside it.
-@media (min-width: 36rem) and (max-width: 43.999rem) {
-  .offer__item--maintenance .offer-card__art {
-    width: 32%;
+.offer__item--automation .offer-card {
+  @include interactive {
+    background: color-mix(in srgb, var(--violet-600) 70%, var(--neutral-900));
+  }
+}
+
+.offer__item--maintenance .offer-card {
+  @include interactive {
+    background: color-mix(in srgb, var(--lilac-50) 50%, var(--lilac-300));
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .offer__spark {
-    animation: offer-pulse 20s linear infinite;
+  .offer-card {
+    transition: background-color 250ms ease;
+  }
+
+  .offer-browser,
+  .offer-order {
+    transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform: translateY(8px);
   }
 
   .offer-card {
-    transition: transform 350ms, box-shadow 350ms;
-  }
-
-  .offer__item--websites .offer-card__art {
-    transition: transform 520ms cubic-bezier(0.16, 0.8, 0.24, 1);
-  }
-
-  .offer__item--stores .offer-card__art,
-  .offer-card__wheel {
-    transition: transform 850ms cubic-bezier(0.33, 0, 0.2, 1);
-  }
-
-  .offer-card__gear {
-    animation: offer-spin 14s linear infinite paused;
-
-    &--small {
-      animation-duration: 9.5s;
-      animation-direction: reverse;
+    @include interactive {
+      :is(.offer-browser, .offer-order) {
+        transform: none;
+      }
     }
-  }
-
-  .offer-card__wrench {
-    // Pivot of the wrench handle: (171, 112) design units, expressed in the padded layer box.
-    transform-origin: 73.667% 54%;
-    transition: transform 700ms ease-in-out;
-  }
-
-  .offer-card:is(:hover, :focus-visible) {
-    transform: translateY(-5px);
-    box-shadow: 0 21px 32px -14px rgb(69 49 81 / 32%), inset 0 1px 3px rgb(255 255 255 / 70%);
-
-    .offer__item--websites & .offer-card__art {
-      transform: translate(5%, -6%) rotate(6deg);
-    }
-
-    .offer__item--stores & .offer-card__art {
-      transform: translateX(-8%);
-    }
-
-    .offer-card__wheel {
-      transform: rotate(-76.4deg);
-    }
-
-    .offer-card__gear {
-      animation-play-state: running;
-    }
-
-    .offer-card__wrench {
-      transform: rotate(-13deg);
-    }
-  }
-}
-
-@keyframes offer-pulse {
-  to {
-    stroke-dashoffset: -100;
-  }
-}
-
-@keyframes offer-spin {
-  to {
-    transform: rotate(360deg);
   }
 }

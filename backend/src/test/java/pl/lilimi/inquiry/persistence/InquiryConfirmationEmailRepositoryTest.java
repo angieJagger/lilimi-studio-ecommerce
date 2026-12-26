@@ -17,6 +17,8 @@ import pl.lilimi.inquiry.persistence.InquiryConfirmationEmailRepository.Schedule
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -356,7 +358,7 @@ class InquiryConfirmationEmailRepositoryTest {
 
     queue.claim(processingId, now).orElseThrow();
 
-    var confirmations = queue.findUnfinishedConfirmations();
+    var confirmations = findAllUnfinishedConfirmations();
 
     assertThat(confirmations)
       .filteredOn(confirmation ->
@@ -391,9 +393,202 @@ class InquiryConfirmationEmailRepositoryTest {
     WHERE inquiry_id = ?
     """, failedId);
 
-    assertThat(queue.findUnfinishedConfirmations())
+    assertThat(findAllUnfinishedConfirmations())
       .extracting(ScheduledConfirmation::inquiryId)
       .doesNotContain(sentId, failedId);
+  }
+
+  @Test
+  void shouldFindOnlyDueConfirmations() {
+    var dueId = createInquiry();
+    var futureId = createInquiry();
+
+    queue.enqueue(dueId);
+    queue.enqueue(futureId);
+
+    var now = Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.MICROS);
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id = ?
+    """, Timestamp.from(now.plusSeconds(300)), futureId);
+
+    assertThat(queue.findDueConfirmations(now, 100))
+      .extracting(ScheduledConfirmation::inquiryId)
+      .contains(dueId)
+      .doesNotContain(futureId);
+  }
+
+  @Test
+  void shouldFindProcessingConfirmationOnlyAfterLeaseExpires() {
+    var inquiryId = createInquiry();
+
+    queue.enqueue(inquiryId);
+
+    var now = Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.MICROS);
+
+    queue.claim(inquiryId, now).orElseThrow();
+
+    assertThat(queue.findDueConfirmations(now.plusSeconds(119), 100))
+      .extracting(ScheduledConfirmation::inquiryId)
+      .doesNotContain(inquiryId);
+
+    assertThat(queue.findDueConfirmations(now.plusSeconds(120), 100))
+      .extracting(ScheduledConfirmation::inquiryId)
+      .contains(inquiryId);
+  }
+
+  @Test
+  void shouldLimitDueConfirmationsAndReturnOldestFirst() {
+    var oldestId = createInquiry();
+    var newestId = createInquiry();
+
+    queue.enqueue(oldestId);
+    queue.enqueue(newestId);
+
+    var now = Instant.parse("2025-01-01T12:00:00Z");
+    var oldestTime = now.minusSeconds(600);
+    var newestTime = now.minusSeconds(60);
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id = ?
+    """, Timestamp.from(oldestTime), oldestId);
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id = ?
+    """, Timestamp.from(newestTime), newestId);
+
+    assertThat(queue.findDueConfirmations(now, 1))
+      .containsExactly(new ScheduledConfirmation(oldestId, oldestTime));
+  }
+
+  @Test
+  void shouldRejectZeroBatchLimit() {
+    assertThatThrownBy(() -> queue.findDueConfirmations(Instant.now(), 0))
+      .isInstanceOf(InvalidDataAccessApiUsageException.class)
+      .hasRootCauseInstanceOf(IllegalArgumentException.class)
+      .hasRootCauseMessage("Limit must be positive");
+  }
+
+  @Test
+  void shouldRejectNegativeBatchLimit() {
+    assertThatThrownBy(() -> queue.findDueConfirmations(Instant.now(), -1))
+      .isInstanceOf(InvalidDataAccessApiUsageException.class)
+      .hasRootCauseInstanceOf(IllegalArgumentException.class)
+      .hasRootCauseMessage("Limit must be positive");
+  }
+
+  @Test
+  void shouldPaginateConfirmationsWithoutSkippingIdenticalRunTimes() {
+    var firstId = createInquiry();
+    var secondId = createInquiry();
+    var thirdId = createInquiry();
+
+    queue.enqueue(firstId);
+    queue.enqueue(secondId);
+    queue.enqueue(thirdId);
+
+    var availableAt = Instant.parse("2025-01-01T10:00:00Z");
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id IN (?, ?, ?)
+    """,
+      Timestamp.from(availableAt),
+      firstId,
+      secondId,
+      thirdId
+    );
+
+    var firstBatch = queue.findUnfinishedBatch(Optional.empty(), 2);
+
+    assertThat(firstBatch).hasSize(2);
+
+    var secondBatch = queue.findUnfinishedBatch(
+      Optional.of(firstBatch.getLast()),
+      1
+    );
+
+    assertThat(secondBatch).hasSize(1);
+
+    assertThat(firstBatch)
+      .doesNotContain(secondBatch.getFirst());
+
+    assertThat(
+      List.of(
+        firstBatch.getFirst().inquiryId(),
+        firstBatch.getLast().inquiryId(),
+        secondBatch.getFirst().inquiryId()
+      )
+    ).containsExactlyInAnyOrder(firstId, secondId, thirdId);
+  }
+
+  @Test
+  void shouldPaginateDueConfirmationsWithoutSkippingPendingMessages() {
+    var firstId = createInquiry();
+    var secondId = createInquiry();
+    var futureId = createInquiry();
+
+    queue.enqueue(firstId);
+    queue.enqueue(secondId);
+    queue.enqueue(futureId);
+
+    var now = Instant.parse("2025-01-01T12:00:00Z");
+    var availableAt = now.minusSeconds(60);
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id IN (?, ?)
+    """,
+      Timestamp.from(availableAt),
+      firstId,
+      secondId
+    );
+
+    jdbc.update("""
+    UPDATE inquiry_confirmation_emails
+    SET available_at = ?
+    WHERE inquiry_id = ?
+    """,
+      Timestamp.from(now.plusSeconds(300)),
+      futureId
+    );
+
+    var firstBatch = queue.findDueConfirmations(now, 1);
+
+    assertThat(firstBatch).hasSize(1);
+
+    var secondBatch = queue.findDueConfirmations(
+      now,
+      Optional.of(firstBatch.getLast()),
+      2
+    );
+
+    assertThat(secondBatch).hasSize(1);
+
+    assertThat(List.of(
+      firstBatch.getFirst().inquiryId(),
+      secondBatch.getFirst().inquiryId()
+    )).containsExactlyInAnyOrder(firstId, secondId);
+  }
+
+  private List<ScheduledConfirmation> findAllUnfinishedConfirmations() {
+    var count = jdbc.queryForObject("""
+    SELECT COUNT(*)
+    FROM inquiry_confirmation_emails
+    """, Integer.class);
+
+    return queue.findUnfinishedBatch(
+      Optional.empty(),
+      Math.max(1, count)
+    );
   }
 
   private UUID createInquiry() {

@@ -17,6 +17,7 @@ import pl.lilimi.inquiry.persistence.InquiryConfirmationEmailRepository.Schedule
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -40,6 +43,8 @@ class InquiryConfirmationListenerTest {
 
   private static final Clock CLOCK =
     Clock.fixed(NOW, ZoneOffset.UTC);
+
+  private static final int RECOVERY_BATCH_SIZE = 50;
 
   private final UUID inquiryId = UUID.randomUUID();
 
@@ -63,7 +68,8 @@ class InquiryConfirmationListenerTest {
       processor,
       queue,
       scheduler,
-      CLOCK
+      CLOCK,
+      RECOVERY_BATCH_SIZE
     );
   }
 
@@ -116,36 +122,35 @@ class InquiryConfirmationListenerTest {
 
     executeScheduledTask();
 
-    verify(scheduler).schedule(
-      any(Runnable.class),
-      eq(NOW.plusSeconds(60))
-    );
+    verify(processor).process(inquiryId);
+    verify(queue).findNextRunAt(inquiryId);
+    verifyNoMoreInteractions(scheduler);
   }
 
   @Test
-  void shouldScheduleRecoveryAfterProcessingFailure() {
+  void shouldNotScheduleImmediateRetryAfterProcessingFailure() {
     doThrow(new IllegalStateException("Processing interrupted"))
       .when(processor).process(inquiryId);
 
     executeScheduledTask();
 
-    verify(scheduler).schedule(
-      any(Runnable.class),
-      eq(NOW.plusSeconds(60))
-    );
+    verify(processor).process(inquiryId);
+    verifyNoInteractions(queue);
+    verifyNoMoreInteractions(scheduler);
   }
 
   @Test
-  void shouldScheduleRecoveryWhenDatabaseLookupFails() {
+  void shouldNotScheduleImmediateRetryWhenDatabaseLookupFails() {
     when(queue.findNextRunAt(inquiryId))
-      .thenThrow(new IllegalStateException("Database unavailable"));
+      .thenThrow(new DataAccessResourceFailureException(
+        "Database unavailable"
+      ));
 
     executeScheduledTask();
 
-    verify(scheduler).schedule(
-      any(Runnable.class),
-      eq(NOW.plusSeconds(60))
-    );
+    verify(processor).process(inquiryId);
+    verify(queue).findNextRunAt(inquiryId);
+    verifyNoMoreInteractions(scheduler);
   }
 
   @Test
@@ -163,12 +168,41 @@ class InquiryConfirmationListenerTest {
   }
 
   @Test
+  void shouldRecoverRejectedTaskWithoutAnotherConfirmationEvent() {
+    when(scheduler.schedule(any(Runnable.class), eq(NOW)))
+      .thenThrow(new RejectedExecutionException("Scheduler unavailable"))
+      .thenReturn(null);
+
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of(
+      new ScheduledConfirmation(inquiryId, NOW)
+    ));
+
+    when(queue.findNextRunAt(inquiryId)).thenReturn(Optional.empty());
+
+    listener.onConfirmationRequested(event);
+
+    verifyNoInteractions(processor);
+
+    listener.recoverAfterRestart();
+
+    var task = ArgumentCaptor.forClass(Runnable.class);
+
+    verify(scheduler, times(2)).schedule(task.capture(), eq(NOW));
+
+    task.getValue().run();
+
+    verify(processor).process(inquiryId);
+    verify(queue).findNextRunAt(inquiryId);
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
   void shouldRecoverUnfinishedConfirmationsAfterRestart() {
     var secondInquiryId = UUID.randomUUID();
     var overdue = NOW.minusSeconds(60);
     var future = NOW.plusSeconds(300);
 
-    when(queue.findUnfinishedConfirmations()).thenReturn(List.of(
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of(
       new ScheduledConfirmation(inquiryId, overdue),
       new ScheduledConfirmation(secondInquiryId, future)
     ));
@@ -184,17 +218,17 @@ class InquiryConfirmationListenerTest {
 
   @Test
   void shouldNotScheduleAnythingWhenRecoveryQueueIsEmpty() {
-    when(queue.findUnfinishedConfirmations()).thenReturn(List.of());
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of());
 
     listener.recoverAfterRestart();
 
-    verify(queue).findUnfinishedConfirmations();
+    verify(queue).findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE);
     verifyNoInteractions(scheduler, processor);
   }
 
   @Test
   void shouldNotDuplicateAlreadyScheduledConfirmationDuringRecovery() {
-    when(queue.findUnfinishedConfirmations()).thenReturn(List.of(
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of(
       new ScheduledConfirmation(inquiryId, NOW)
     ));
 
@@ -209,7 +243,7 @@ class InquiryConfirmationListenerTest {
   void shouldRecoverConfirmationsWhenDatabaseBecomesAvailable() {
     var nextRun = NOW.plusSeconds(300);
 
-    when(queue.findUnfinishedConfirmations())
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE))
       .thenThrow(new DataAccessResourceFailureException(
         "Database unavailable"
       ))
@@ -228,14 +262,14 @@ class InquiryConfirmationListenerTest {
 
     retry.getValue().run();
 
-    verify(queue, times(2)).findUnfinishedConfirmations();
+    verify(queue, times(2)).findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE);
     verify(scheduler).schedule(any(Runnable.class), eq(nextRun));
     verifyNoMoreInteractions(scheduler);
   }
 
   @Test
   void shouldStopRecoveryAfterMaximumAttempts() {
-    when(queue.findUnfinishedConfirmations())
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE))
       .thenThrow(new CannotCreateTransactionException(
         "Database unavailable"
       ));
@@ -258,7 +292,7 @@ class InquiryConfirmationListenerTest {
 
     retry.getValue().run();
 
-    verify(queue, times(3)).findUnfinishedConfirmations();
+    verify(queue, times(3)).findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE);
     verify(scheduler, times(2))
       .schedule(any(Runnable.class), any(Instant.class));
 
@@ -267,7 +301,7 @@ class InquiryConfirmationListenerTest {
 
   @Test
   void shouldHandleRejectedRecoveryScheduling() {
-    when(queue.findUnfinishedConfirmations())
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE))
       .thenThrow(new DataAccessResourceFailureException(
         "Database unavailable"
       ));
@@ -281,7 +315,7 @@ class InquiryConfirmationListenerTest {
 
     listener.recoverAfterRestart();
 
-    verify(queue).findUnfinishedConfirmations();
+    verify(queue).findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE);
     verify(scheduler).schedule(
       any(Runnable.class),
       eq(NOW.plusSeconds(60))
@@ -292,7 +326,7 @@ class InquiryConfirmationListenerTest {
 
   @Test
   void shouldPropagateUnexpectedRecoveryFailure() {
-    when(queue.findUnfinishedConfirmations())
+    when(queue.findUnfinishedBatch(Optional.empty(), RECOVERY_BATCH_SIZE))
       .thenThrow(new IllegalStateException("Unexpected failure"));
 
     assertThatThrownBy(listener::recoverAfterRestart)
@@ -300,6 +334,348 @@ class InquiryConfirmationListenerTest {
       .hasMessage("Unexpected failure");
 
     verifyNoInteractions(scheduler, processor);
+  }
+
+  @Test
+  void shouldRecoverRejectedTaskDuringScheduledRecovery() {
+    when(scheduler.schedule(any(Runnable.class), eq(NOW)))
+      .thenThrow(new RejectedExecutionException("Scheduler unavailable"))
+      .thenReturn(null);
+
+    when(queue.findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of(
+      new ScheduledConfirmation(inquiryId, NOW)
+    ));
+
+    when(queue.findNextRunAt(inquiryId)).thenReturn(Optional.empty());
+
+    listener.onConfirmationRequested(event);
+
+    verifyNoInteractions(processor);
+
+    listener.recoverDueConfirmations();
+
+    var task = ArgumentCaptor.forClass(Runnable.class);
+
+    verify(scheduler, times(2)).schedule(task.capture(), eq(NOW));
+
+    task.getValue().run();
+
+    verify(processor).process(inquiryId);
+    verify(queue).findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE);
+    verify(queue).findNextRunAt(inquiryId);
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
+  void shouldNotDuplicateScheduledConfirmationDuringPeriodicRecovery() {
+    when(queue.findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE)).thenReturn(List.of(
+      new ScheduledConfirmation(inquiryId, NOW)
+    ));
+
+    listener.onConfirmationRequested(event);
+    listener.recoverDueConfirmations();
+
+    verify(scheduler).schedule(any(Runnable.class), eq(NOW));
+    verifyNoMoreInteractions(scheduler);
+    verifyNoInteractions(processor);
+  }
+
+  @Test
+  void shouldRecoverDuringNextCycleAfterDatabaseFailure() {
+    when(queue.findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE))
+      .thenThrow(new DataAccessResourceFailureException("Database unavailable"))
+      .thenReturn(List.of(
+        new ScheduledConfirmation(inquiryId, NOW)
+      ));
+
+    listener.recoverDueConfirmations();
+
+    verifyNoInteractions(scheduler, processor);
+
+    listener.recoverDueConfirmations();
+
+    verify(queue, times(2)).findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE);
+    verify(scheduler).schedule(any(Runnable.class), eq(NOW));
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
+  void shouldRecoverUnfinishedConfirmationsInBatches() {
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, CLOCK, 2
+    );
+
+    var first = new ScheduledConfirmation(inquiryId, NOW);
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.plusSeconds(10)
+    );
+    var third = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.plusSeconds(20)
+    );
+
+    when(queue.findUnfinishedBatch(Optional.empty(), 2))
+      .thenReturn(List.of(first, second));
+
+    when(queue.findUnfinishedBatch(Optional.of(second), 2))
+      .thenReturn(List.of(third));
+
+    batchListener.recoverAfterRestart();
+    executeNextBatchTask(second.nextRunAt());
+
+    verify(queue).findUnfinishedBatch(Optional.empty(), 2);
+    verify(queue).findUnfinishedBatch(Optional.of(second), 2);
+    verifyNoMoreInteractions(queue);
+
+    verify(scheduler).schedule(any(Runnable.class), eq(first.nextRunAt()));
+    verify(scheduler).schedule(any(Runnable.class), eq(third.nextRunAt()));
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
+  void shouldResumeRecoveryFromLastCursorAfterDatabaseFailure() {
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, CLOCK, 2
+    );
+
+    var first = new ScheduledConfirmation(inquiryId, NOW);
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.plusSeconds(10)
+    );
+    var third = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.plusSeconds(20)
+    );
+
+    when(queue.findUnfinishedBatch(Optional.empty(), 2))
+      .thenReturn(List.of(first, second));
+
+    when(queue.findUnfinishedBatch(Optional.of(second), 2))
+      .thenThrow(new DataAccessResourceFailureException(
+        "Database unavailable"
+      ))
+      .thenReturn(List.of(third));
+
+    batchListener.recoverAfterRestart();
+    executeNextBatchTask(second.nextRunAt());
+
+    var retry = ArgumentCaptor.forClass(Runnable.class);
+
+    verify(scheduler).schedule(
+      retry.capture(),
+      eq(NOW.plusSeconds(60))
+    );
+
+    retry.getValue().run();
+
+    verify(queue).findUnfinishedBatch(Optional.empty(), 2);
+    verify(queue, times(2)).findUnfinishedBatch(Optional.of(second), 2);
+    verifyNoMoreInteractions(queue);
+
+    verify(scheduler).schedule(any(Runnable.class), eq(first.nextRunAt()));
+    verify(scheduler).schedule(any(Runnable.class), eq(third.nextRunAt()));
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
+  void shouldRecoverConfirmationDuringNextCycleAfterProcessingFailure() {
+    doThrow(new IllegalStateException("Processing interrupted"))
+      .doNothing()
+      .when(processor).process(inquiryId);
+
+    when(queue.findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE))
+      .thenReturn(List.of(
+        new ScheduledConfirmation(inquiryId, NOW)
+      ));
+
+    when(queue.findNextRunAt(inquiryId))
+      .thenReturn(Optional.empty());
+
+    executeScheduledTask();
+
+    verify(processor).process(inquiryId);
+    verifyNoInteractions(queue);
+    verifyNoMoreInteractions(scheduler);
+
+    listener.recoverDueConfirmations();
+
+    var recoveredTask = ArgumentCaptor.forClass(Runnable.class);
+
+    verify(scheduler, times(2))
+      .schedule(recoveredTask.capture(), eq(NOW));
+
+    recoveredTask.getValue().run();
+
+    verify(processor, times(2)).process(inquiryId);
+    verify(queue).findDueConfirmations(NOW, Optional.empty(), RECOVERY_BATCH_SIZE);
+    verify(queue).findNextRunAt(inquiryId);
+    verifyNoMoreInteractions(scheduler, queue);
+  }
+
+  @Test
+  void shouldDeferNextBatchUntilLastScheduledConfirmationIsDue() {
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, CLOCK, 2
+    );
+
+    var first = new ScheduledConfirmation(inquiryId, NOW);
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.plusSeconds(10)
+    );
+
+    when(queue.findUnfinishedBatch(Optional.empty(), 2))
+      .thenReturn(List.of(first, second));
+
+    batchListener.recoverAfterRestart();
+
+    verify(queue).findUnfinishedBatch(Optional.empty(), 2);
+    verifyNoMoreInteractions(queue);
+
+    verify(scheduler).schedule(
+      any(Runnable.class),
+      eq(first.nextRunAt())
+    );
+
+    verify(scheduler, times(2)).schedule(
+      any(Runnable.class),
+      eq(second.nextRunAt())
+    );
+
+    verifyNoMoreInteractions(scheduler);
+  }
+
+  @Test
+  void shouldAdvanceAndResetRecoveryCursorAfterLastBatch() {
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, CLOCK, 2
+    );
+
+    var first = new ScheduledConfirmation(
+      inquiryId, NOW.minusSeconds(30)
+    );
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(20)
+    );
+    var third = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(10)
+    );
+
+    when(queue.findDueConfirmations(NOW, Optional.empty(), 2))
+      .thenReturn(List.of(first, second))
+      .thenReturn(List.of());
+
+    when(queue.findDueConfirmations(NOW, Optional.of(second), 2))
+      .thenReturn(List.of(third));
+
+    batchListener.recoverDueConfirmations();
+    batchListener.recoverDueConfirmations();
+    batchListener.recoverDueConfirmations();
+
+    var order = inOrder(queue);
+
+    order.verify(queue).findDueConfirmations(NOW, Optional.empty(), 2);
+    order.verify(queue).findDueConfirmations(NOW, Optional.of(second), 2);
+    order.verify(queue).findDueConfirmations(NOW, Optional.empty(), 2);
+    order.verifyNoMoreInteractions();
+  }
+
+  @Test
+  void shouldPreserveRecoveryCursorAfterDatabaseFailure() {
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, CLOCK, 2
+    );
+
+    var first = new ScheduledConfirmation(
+      inquiryId, NOW.minusSeconds(30)
+    );
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(20)
+    );
+    var third = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(10)
+    );
+
+    when(queue.findDueConfirmations(NOW, Optional.empty(), 2))
+      .thenReturn(List.of(first, second));
+
+    when(queue.findDueConfirmations(NOW, Optional.of(second), 2))
+      .thenThrow(new DataAccessResourceFailureException(
+        "Database unavailable"
+      ))
+      .thenReturn(List.of(third));
+
+    batchListener.recoverDueConfirmations();
+    batchListener.recoverDueConfirmations();
+    batchListener.recoverDueConfirmations();
+
+    verify(queue).findDueConfirmations(NOW, Optional.empty(), 2);
+    verify(queue, times(2))
+      .findDueConfirmations(NOW, Optional.of(second), 2);
+
+    verify(scheduler).schedule(
+      any(Runnable.class),
+      eq(third.nextRunAt())
+    );
+
+    verifyNoMoreInteractions(queue);
+  }
+
+  @Test
+  void shouldKeepFixedCutoffUntilRecoveryCycleCompletes() {
+    var currentTime = new AtomicReference<>(NOW);
+    var clock = mock(Clock.class);
+
+    when(clock.instant()).thenAnswer(_ -> currentTime.get());
+
+    var batchListener = new InquiryConfirmationListener(
+      processor, queue, scheduler, clock, 2
+    );
+
+    var first = new ScheduledConfirmation(
+      inquiryId, NOW.minusSeconds(30)
+    );
+    var second = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(20)
+    );
+    var third = new ScheduledConfirmation(
+      UUID.randomUUID(), NOW.minusSeconds(10)
+    );
+
+    when(queue.findDueConfirmations(NOW, Optional.empty(), 2))
+      .thenReturn(List.of(first, second));
+
+    when(queue.findDueConfirmations(NOW, Optional.of(second), 2))
+      .thenReturn(List.of(third));
+
+    batchListener.recoverDueConfirmations();
+
+    currentTime.set(NOW.plusSeconds(900));
+    batchListener.recoverDueConfirmations();
+
+    currentTime.set(NOW.plusSeconds(1800));
+    batchListener.recoverDueConfirmations();
+
+    var order = inOrder(queue);
+
+    order.verify(queue)
+      .findDueConfirmations(NOW, Optional.empty(), 2);
+
+    order.verify(queue)
+      .findDueConfirmations(NOW, Optional.of(second), 2);
+
+    order.verify(queue)
+      .findDueConfirmations(NOW.plusSeconds(1800), Optional.empty(), 2);
+
+    order.verifyNoMoreInteractions();
+  }
+
+  private void executeNextBatchTask(Instant scheduledAt) {
+    var tasks = ArgumentCaptor.forClass(Runnable.class);
+
+    verify(scheduler, times(2)).schedule(
+      tasks.capture(),
+      eq(scheduledAt)
+    );
+
+    tasks.getAllValues().getLast().run();
   }
 
   private void executeScheduledTask() {
