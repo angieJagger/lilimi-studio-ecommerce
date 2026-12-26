@@ -2,7 +2,6 @@
   color-scheme: light;
 
   /* Odstępy */
-  --spacing-0: 0;
   --spacing-4: 4px;
   --spacing-8: 8px;
   --spacing-12: 12px;
@@ -13,10 +12,8 @@
   --spacing-48: 48px;
   --spacing-64: 64px;
   --spacing-80: 80px;
-  --spacing-120: 120px;
 
   /* Zaokrąglenia */
-  --radius-0: 0;
   --radius-4: 4px;
   --radius-8: 8px;
   --radius-12: 12px;
@@ -27,10 +24,7 @@
   --violet-600: #624478;
   --violet-800: #453151;
   --lilac-300: #c8b6e2;
-  --lilac-200: #d6c9ea;
   --lilac-50: #f3eefc;
-
-  --coral-500: #b85b67;
 
   --neutral-900: #30283d;
   --neutral-600: #5d536b;
@@ -38,16 +32,8 @@
   --neutral-50: #faf7fd;
   --white: #ffffff;
 
-  --border-soft: #cbc1d7;
-
   /* Akcenty */
   --brand-primary: var(--violet-600);
-  --brand: var(--brand-primary);
-  --color-brand: var(--brand-primary);
-
-  --brand-lilac: #e5e7f0;
-  --brand-light-lilac: var(--lilac-200);
-  --accent-coral: var(--coral-500);
 
   /* Tekst na jasnych powierzchniach */
   --text-primary: var(--neutral-900);
@@ -86,20 +72,15 @@
     #c35b3c 100%
   );
   --surface-field: #eeedf5;
-  --surface-product-content: #d8d1e5;
-  --surface-order-summary: #A2B6DF;
-  --surface-brand-soft: #e5e7f0;
   --surface-inverse: #151619;
 
-  /* Istniejące odwołania w komponentach */
-  --ink-900: var(--surface-default);
+  /* Pasek okna przeglądarki w podglądzie usług */
   --ink-800: #25232b;
-  --logo-dark: var(--neutral-900);
 
   /* Obramowania i fokus */
   --border-default: #82718f;
+  --border-soft: var(--neutral-200);
   --border-brand: var(--violet-600);
-  --border-brand-soft: var(--border-soft);
 
   /* Linki w ciemnym nagłówku */
   --header-link-hover: #e0c3fc;

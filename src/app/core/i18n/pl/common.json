@@ -1,0 +1,70 @@
+{
+  "shopMode": {
+    "title": "Wersja demonstracyjna",
+    "notice": "Wersja demonstracyjna. Zamówienia służą wyłącznie testom i nie będą realizowane. Prawdziwe pieniądze nie są pobierane; w płatnościach używaj wyłącznie danych testowych."
+  },
+  "nav": {
+    "projects": "Realizacje",
+    "patterns": "Wzory haftów",
+    "embroideredProducts": "Produkty haftowane",
+    "digitizing": "Digitalizacja haftu",
+    "websites": "Strony internetowe",
+    "cartWithCount": "Koszyk. Liczba produktów: {{ count }}",
+    "cart": "Koszyk",
+    "account": "Konto",
+    "menu": "Menu",
+    "closeMenu": "Zamknij menu",
+    "mainNavigation": "Nawigacja główna",
+    "services": "Usługi",
+    "shop": "Sklep",
+    "about": "O Lilimi",
+    "contact": "Kontakt",
+    "accountLink": "Moje konto",
+    "signIn": "Zaloguj",
+    "user": "Użytkownik"
+  },
+  "language": {
+    "switchLabel": "Zmień język na angielski"
+  },
+  "footer": {
+    "description": "Projektowanie interfejsów, strony internetowe, WordPress i WooCommerce, grafika oraz digitalizacja haftu. W sklepie znajdziesz wzory i produkty haftowane.",
+    "offerTitle": "Oferta",
+    "informationTitle": "Informacje",
+    "about": "O nas",
+    "contact": "Kontakt",
+    "terms": "Regulamin",
+    "privacy": "Polityka prywatności"
+  },
+  "turnstile": {
+    "loading": "Ładowanie weryfikacji…",
+    "unavailable": "Nie udało się uruchomić weryfikacji. Spróbuj ponownie.",
+    "retry": "Ponów weryfikację",
+    "rejected": "Weryfikacja wygasła lub nie powiodła się. Spróbuj ponownie."
+  },
+  "errors": {
+    "unavailable": {
+      "documentTitle": "Strona chwilowo niedostępna | Lilimi Studio",
+      "label": "Błąd 503 · Usługa niedostępna",
+      "title": "Strona jest chwilowo niedostępna.",
+      "description": "Spróbuj ponownie za kilka minut. Jeśli problem będzie się powtarzał, skontaktuj się z nami.",
+      "primary": "Spróbuj ponownie",
+      "secondary": "Napisz do nas"
+    },
+    "forbidden": {
+      "documentTitle": "Brak dostępu | Lilimi Studio",
+      "label": "Błąd 403 · Brak dostępu",
+      "title": "Ta strona wymaga dostępu.",
+      "description": "Nie masz uprawnień do tej strony. Zaloguj się na właściwe konto albo wróć na stronę główną.",
+      "primary": "Zaloguj się",
+      "secondary": "Strona główna"
+    },
+    "notFound": {
+      "documentTitle": "Nie znaleziono strony | Lilimi Studio",
+      "label": "Błąd 404 · Nie znaleziono",
+      "title": "Nie znaleźliśmy tej strony.",
+      "description": "Adres mógł się zmienić albo strona została usunięta. Wróć na start albo zajrzyj do oferty.",
+      "primary": "Wróć na stronę główną",
+      "secondary": "Zobacz usługi"
+    }
+  }
+}

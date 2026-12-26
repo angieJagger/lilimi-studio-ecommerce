@@ -1,0 +1,240 @@
+{
+  "auth": {
+    "title": "Administrator login",
+    "description": "Sign in to manage the store.",
+    "email": "Email address",
+    "password": "Password",
+    "login": "Sign in",
+    "logout": "Sign out",
+    "loggingOut": "Signing out…",
+    "loggingIn": "Signing in…",
+    "loginSuccess": "Signed in to the administrator account.",
+    "errors": {
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordRequired": "Enter your password.",
+      "invalidCredentials": "Incorrect email address or password.",
+      "tooManyAttempts": "Too many sign-in attempts. Please wait before trying again.",
+      "loginUnavailable": "Unable to sign in. Please try again.",
+      "adminRequired": "This account does not have administrator access.",
+      "sessionUnavailable": "Unable to check your session. Please refresh the page.",
+      "logoutUnavailable": "Unable to sign out. Please try again."
+    },
+    "openOrders": "View orders",
+    "openInquiries": "View inquiries",
+    "openProducts": "View products"
+  },
+  "customerRegister": {
+    "title": "Create an account",
+    "description": "Create your Lilimi Studio customer account.",
+    "fields": {
+      "email": "Email address",
+      "password": "Password",
+      "confirmPassword": "Confirm password"
+    },
+    "passwordHint": "Use at least 12 characters. The maximum is 72 UTF-8 bytes; accented characters and emoji may use more than one byte.",
+    "submit": "Create account",
+    "submitting": "Creating account…",
+    "success": "Your account has been created. Check your inbox and verify your email address before signing in. If the message is missing, check your spam folder.",
+    "validation": {
+      "email": "Enter a valid email address of no more than 254 characters.",
+      "password": "Use at least 12 characters, including a non-space character, within the 72 UTF-8 byte limit.",
+      "confirmPassword": "Confirm your password. Both passwords must match."
+    },
+    "errors": {
+      "emailTaken": "An account cannot be created with this email address. If you already have an account, sign in.",
+      "invalidData": "Check your email address and the password requirements.",
+      "session": "The request security check failed. Please try again.",
+      "tooManyRequests": "Too many attempts. Please try again later.",
+      "generic": "Your account could not be created. Please try again later."
+    },
+    "alreadyHaveAccount": "Already have an account?",
+    "signIn": "Sign in"
+  },
+  "customerLogin": {
+    "title": "Sign in",
+    "loadingSession": "Checking your session…",
+    "signedIn": "You are signed in as:",
+    "adminPanel": "Administrator panel",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…",
+    "fields": {
+      "email": "Email address",
+      "password": "Password"
+    },
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "noAccount": "Don't have an account yet?",
+    "createAccount": "Create an account",
+    "validation": {
+      "email": "Enter a valid email address of no more than 254 characters.",
+      "password": "Enter your password."
+    },
+    "errors": {
+      "sessionUnavailable": "Your session could not be checked. Refresh the page and try again.",
+      "invalidCredentials": "Incorrect email address or password.",
+      "tooManyAttempts": "Too many sign-in attempts. Please wait before trying again.",
+      "loginUnavailable": "Sign-in failed. Please try again later.",
+      "logoutUnavailable": "Sign-out failed. Please try again."
+    }
+  },
+  "emailVerification": {
+    "title": "Verify your email address",
+    "description": "Click the button to verify the email address of your Lilimi Studio account.",
+    "submit": "Verify email address",
+    "submitting": "Verifying…",
+    "success": "Your email address has been verified. You can now sign in.",
+    "signIn": "Sign in",
+    "backToAccount": "Back to my account",
+    "errors": {
+      "invalidLink": "This link is invalid, has expired or has already been used.",
+      "failed": "Could not verify your email address. Please try again."
+    }
+  },
+  "resendVerification": {
+    "title": "Resend verification link",
+    "description": "Enter the address used during registration. Messages can be sent once per minute, up to 5 times within 24 hours.",
+    "email": "Email address",
+    "invalidEmail": "Enter a valid email address.",
+    "submit": "Send link",
+    "submitting": "Sending…",
+    "success": "If your account requires verification and the sending limit has not been reached, we will send a verification link. Please also check your spam folder.",
+    "error": "Could not process your request. Please try again later.",
+    "backToLogin": "Back to sign in",
+    "link": "Didn't receive your verification email?"
+  },
+  "forgotPassword": {
+    "title": "Forgot your password?",
+    "description": "Enter the email address of your customer account. If you have not verified a newly registered account yet, verify your email address first.",
+    "email": "Email address",
+    "invalidEmail": "Enter a valid email address.",
+    "submit": "Send password reset link",
+    "submitting": "Sending…",
+    "success": "If this address is eligible for a password reset and the sending limit has not been reached, we will send a link valid for 30 minutes. Please also check your spam folder.",
+    "error": "Could not process your request. Please try again later.",
+    "backToLogin": "Back to sign in",
+    "link": "Forgot my password"
+  },
+  "resetPassword": {
+    "title": "Set a new password",
+    "description": "Enter a new password for your account. Changing it will invalidate existing sessions.",
+    "password": "New password",
+    "confirmPassword": "Confirm new password",
+    "invalidPassword": "Use 12–72 characters, including at least one non-whitespace character, and no more than 72 UTF-8 bytes.",
+    "passwordMismatch": "Enter the same password in both fields.",
+    "submit": "Change password",
+    "submitting": "Changing password…",
+    "success": "Your password has been changed. Sign in with your new password.",
+    "signIn": "Sign in",
+    "requestNewLink": "Request a new link",
+    "errors": {
+      "invalidLink": "This link is invalid or incomplete. Please request a new one.",
+      "invalidRequest": "Your password could not be changed. Check the password requirements; the link may also have expired or already been used.",
+      "failed": "Could not change your password. Try again or request a new link."
+    }
+  },
+  "customerProfile": {
+    "title": "My details",
+    "description": "View your contact details and default delivery address. You can add, edit or remove them.",
+    "loading": "Loading your details…",
+    "saved": "Your details have been saved.",
+    "reload": "Load current details and replace my changes",
+    "retry": "Try again",
+    "email": "Account email",
+    "contact": "Contact details",
+    "address": "Default delivery address",
+    "saveAddress": "Save a delivery address",
+    "addressHint": "An address is optional. Unchecking this option and saving the form will remove your saved address.",
+    "country": "Country: Poland",
+    "save": "Save details",
+    "saving": "Saving…",
+    "navigation": "Account navigation",
+    "backToAccount": "My account",
+    "fields": {
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone (optional)",
+      "addressLine1": "Street, building and apartment number",
+      "addressLine2": "Additional address information (optional)",
+      "postalCode": "Postal code",
+      "city": "City"
+    },
+    "errors": {
+      "sessionExpired": "Your session has expired. Please sign in again.",
+      "accessDenied": "This profile requires an active customer account with any required email verification completed.",
+      "conflict": "Your profile changed in another tab. Your entries are still in the form. Loading current details will replace them with your saved profile.",
+      "invalid": "Check field lengths and complete the address. Your full name can contain up to 150 characters including the space. Use postal code format 00-001.",
+      "loadFailed": "Your details could not be loaded. Please try again.",
+      "saveFailed": "Your details could not be saved. Your entries are still in the form.",
+      "deleteFailed": "Your details could not be removed. Please try again."
+    },
+    "add": "Add details",
+    "edit": "Edit details",
+    "cancel": "Cancel",
+    "delete": "Remove saved details",
+    "emptyTitle": "You have no saved details yet",
+    "emptyDescription": "Add your contact details and address to fill out checkout faster.",
+    "noContact": "No contact details saved.",
+    "noAddress": "No delivery address saved.",
+    "deleteTitle": "Remove your saved details?",
+    "deleteDescription": "We will remove your contact details and address from your profile. Your account, sign-in email and previous order details will remain.",
+    "confirmDelete": "Yes, remove details",
+    "deleting": "Removing…",
+    "deleted": "Your saved details have been removed."
+  },
+  "customerOrders": {
+    "title": "My orders",
+    "intro": "Orders placed while signed in to your account.",
+    "backToAccount": "Back to my account",
+    "loading": "Loading orders…",
+    "signIn": "Sign in",
+    "retry": "Try again",
+    "empty": "You have not placed any orders from this account yet.",
+    "browseShop": "Browse the shop",
+    "orderNumber": "Order",
+    "date": "Date",
+    "status": "Status",
+    "total": "Total",
+    "pagination": "Order history pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{current}} of {{total}}",
+    "statuses": {
+      "new": "New",
+      "processing": "Processing",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "errors": {
+      "sessionExpired": "Your session has expired. Sign in again to view your orders.",
+      "accessDenied": "Order history cannot be displayed for this session.",
+      "loadFailed": "Could not load your orders. Please try again."
+    }
+  },
+  "customerOrderDetails": {
+    "title": "Order details",
+    "backToOrders": "Back to my orders",
+    "loading": "Loading order…",
+    "items": "Ordered products",
+    "pattern": "Embroidery pattern",
+    "fit": "Fit",
+    "size": "Size",
+    "color": "Colour",
+    "embroidery": "Embroidery option",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "lineTotal": "Item total",
+    "contact": "Contact details",
+    "delivery": "Delivery",
+    "digitalDelivery": "Digital products — files available to download after payment is confirmed.",
+    "paymentSummary": "summary",
+    "subtotal": "Products",
+    "deliveryCost": "Delivery cost",
+    "errors": {
+      "notFound": "No matching order was found in your account.",
+      "sessionExpired": "Your session has expired. Sign in again to view this order.",
+      "accessDenied": "This order cannot be displayed for this session.",
+      "loadFailed": "Could not load your order. Please try again."
+    }
+  }
+}
