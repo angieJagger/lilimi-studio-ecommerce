@@ -39,7 +39,7 @@ describe('Home', () => {
       );
       for (const card of cards) {
         expect(card.querySelector('a')).toBeNull();
-        for (const selector of ['h3', 'p']) {
+        for (const selector of ['h3', 'p', '.offer-card__action']) {
           const text = card.querySelector(selector)?.textContent?.trim();
           expect(text).toBeTruthy();
           expect(text).not.toContain('studioServices.');

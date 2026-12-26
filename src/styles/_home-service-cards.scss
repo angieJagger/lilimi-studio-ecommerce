@@ -47,6 +47,34 @@
   text-wrap: pretty;
 }
 
+// Always visible, so the card reads as a link on touch screens too.
+.offer-card__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  color: var(--brand-primary);
+  font-size: 1rem;
+  font-weight: 700;
+
+  &::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
+}
+
+.offer__item--websites .offer-card__action {
+  color: var(--lilac-300);
+}
+
+.offer__item--automation .offer-card__action {
+  color: var(--lilac-50);
+}
+
 .offer-card__preview {
   margin-top: auto;
 }
@@ -241,14 +269,56 @@
   }
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@mixin interactive {
+  &:is(:focus-visible, :active) {
+    @content;
+  }
+
+  // Touch screens keep :hover after a tap, so it is limited to a mouse or trackpad.
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @content;
+    }
+  }
+}
+
+.offer-card {
+  @include interactive {
+    .offer-card__action {
+      text-decoration: underline;
+      text-underline-offset: 5px;
+    }
+  }
+}
+
+.offer__item--automation .offer-card {
+  @include interactive {
+    background: color-mix(in srgb, var(--violet-600) 70%, var(--neutral-900));
+  }
+}
+
+.offer__item--maintenance .offer-card {
+  @include interactive {
+    background: color-mix(in srgb, var(--lilac-50) 50%, var(--lilac-300));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .offer-card {
+    transition: background-color 250ms ease;
+  }
+
   .offer-browser,
   .offer-order {
     transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
     transform: translateY(8px);
   }
 
-  .offer-card:hover :is(.offer-browser, .offer-order) {
-    transform: none;
+  .offer-card {
+    @include interactive {
+      :is(.offer-browser, .offer-order) {
+        transform: none;
+      }
+    }
   }
 }
