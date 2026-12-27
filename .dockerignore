@@ -9,4 +9,6 @@ tmp
 coverage
 .env
 .env.*
+compose.override.yaml
+compose.override.yml
 *.log

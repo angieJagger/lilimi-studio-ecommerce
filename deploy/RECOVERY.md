@@ -62,6 +62,37 @@ python deploy/backup_offhost.py check "D:/angelika/kopie-zapasowe/Lilimi/<snapsh
 These commands create manual recovery points. Run a fresh copy after important
 data changes and before a risky deployment.
 
+## MFA encryption key recovery
+
+The off-host database backup does not include the MFA encryption key.
+
+Maintain a separate, protected backup of
+`LILIMI_SECURITY_MFA_ENCRYPTION_KEY` in secure credential storage.
+
+### Before restoring a deployment
+
+1. Retrieve the encryption key associated with the database backup.
+2. Configure it in the deployment environment.
+3. Confirm that the backend receives the required configuration.
+4. Restore the database using the documented recovery procedure.
+5. Verify administrator authentication using an existing TOTP enrollment.
+
+A successful database restore or application health check does not
+confirm that previously encrypted MFA secrets can be decrypted.
+
+### Key loss
+
+Generating a replacement key does not recover existing encrypted
+TOTP secrets.
+
+If the original key is unavailable, follow a separately authorized
+administrator account recovery and MFA re-enrollment procedure.
+
+Do not disable authentication controls as a routine recovery measure.
+
+See [Authentication and request security](LOGIN_SECURITY.md)
+for encryption key requirements.
+
 ## Inspect the current state
 
 Run on Lightsail:

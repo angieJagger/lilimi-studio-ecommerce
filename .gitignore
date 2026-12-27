@@ -48,6 +48,10 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Local and deployment-specific Docker Compose overrides
+/compose.override.yaml
+/compose.override.yml
+
 # Local database backups
 *.dump
 
