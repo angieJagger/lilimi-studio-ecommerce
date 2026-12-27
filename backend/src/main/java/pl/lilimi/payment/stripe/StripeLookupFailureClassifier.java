@@ -21,7 +21,7 @@ final class StripeLookupFailureClassifier {
 
   private static boolean isPermanentStatus(Integer statusCode) {
     return switch (statusCode) {
-      case 400, 401, 403, 404 -> true;
+      case 400, 404 -> true;
       case null, default -> false;
     };
   }

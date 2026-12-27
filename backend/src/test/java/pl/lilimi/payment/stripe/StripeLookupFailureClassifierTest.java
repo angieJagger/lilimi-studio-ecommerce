@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StripeLookupFailureClassifierTest {
 
   @ParameterizedTest
-  @ValueSource(ints = {400, 401, 403, 404})
+  @ValueSource(ints = {400, 404})
   void shouldClassifyPermanentFailures(int statusCode) {
     var exception = Mockito.mock(StripeException.class);
 
@@ -23,6 +23,18 @@ class StripeLookupFailureClassifierTest {
 
     assertThat(StripeLookupFailureClassifier.isPermanent(exception))
       .isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {401, 403})
+  void shouldAllowRetryAfterAuthenticationOrPermissionFailure(int statusCode) {
+    var exception = Mockito.mock(StripeException.class);
+
+    Mockito.when(exception.getStatusCode())
+      .thenReturn(statusCode);
+
+    assertThat(StripeLookupFailureClassifier.isPermanent(exception))
+      .isFalse();
   }
 
   @ParameterizedTest
