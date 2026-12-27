@@ -4,15 +4,33 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
-import express from 'express';
+import express, { type Response as ExpressResponse } from 'express';
 import { basename, join } from 'node:path';
+import { secureHtmlResponse } from './html-security-response';
 import { createServerErrorPageHandler } from './server-error-page';
 import { getStaticAssetCacheControl } from './static-asset-cache';
-import { isStaticAssetPath } from './static-asset-path';
+import { isHtmlFilePath, isStaticAssetPath } from './static-asset-path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+
+function sendFileNotFound(response: ExpressResponse): void {
+  response.status(404).setHeader('Cache-Control', 'no-store');
+  response.type('text/plain').send('Not Found');
+}
+
+/**
+ * Prevent direct access to HTML files that bypass per-response CSP processing.
+ */
+app.use((req, res, next) => {
+  if (isHtmlFilePath(req.path)) {
+    sendFileNotFound(res);
+    return;
+  }
+
+  next();
+});
 
 app.use(
   express.static(browserDistFolder, {
@@ -29,8 +47,7 @@ app.use(
  */
 app.use((req, res, next) => {
   if (isStaticAssetPath(req.path)) {
-    res.status(404).setHeader('Cache-Control', 'no-store');
-    res.type('text/plain').send('Not Found');
+    sendFileNotFound(res);
     return;
   }
 
@@ -38,13 +55,23 @@ app.use((req, res, next) => {
 });
 
 /**
- * Handle all other requests by rendering the Angular application.
+ * Render Angular routes and apply a per-response CSP nonce to HTML documents.
  */
-app.use((req, res, next) => {
-  angularApp
-    .handle(req)
-    .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
-    .catch(next);
+app.use(async (req, res, next) => {
+  try {
+    const response = await angularApp.handle(req);
+
+    if (!response) {
+      next();
+      return;
+    }
+
+    const securedResponse = await secureHtmlResponse(response);
+
+    await writeResponseToNodeResponse(securedResponse, res);
+  } catch (error) {
+    next(error);
+  }
 });
 
 /**
