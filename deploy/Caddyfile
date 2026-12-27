@@ -1,11 +1,20 @@
-{$SITE_ADDRESS: :80} {
-	encode gzip zstd
+(security_headers) {
+	header @https >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
 	header {
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		-X-Powered-By
 	}
+}
+
+{$SITE_ADDRESS: :80} {
+	encode gzip zstd
+
+	@https protocol https
+	import security_headers
 
 	@inquiryUpload {
 		method POST
@@ -34,10 +43,12 @@
 	handle_errors 502 503 504 {
 		@page not path /api /api/*
 		handle @page {
+			import security_headers
 			root * /srv/errors
 			rewrite * /503.html
 			header Cache-Control "no-store"
 			header Retry-After "120"
+			header Content-Security-Policy "default-src 'none'; script-src 'sha256-LtBy41BtEOiqmJHu+sIvlDvzpym9DrUVZoeO32mRfiA='; style-src 'sha256-nYqAUgmfF7XmATg/rrcluFEJRsQeFpN+r7gxT4/khLA='; style-src-attr 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
 			file_server {
 				status 503
 			}
