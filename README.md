@@ -81,7 +81,7 @@ Prerequisites: Node.js 24, npm, JDK 25 and Docker with Linux containers.
 
 For development, run Angular and Spring Boot separately with PostgreSQL and Mailpit. The technical guide includes first-time configuration, startup commands and local Stripe testing:
 
-[Local development setup](docs/PROJECT_GUIDE.md#run-locally)
+[Local development setup](docs/PROJECT_GUIDE.md#run-locally) · [Full Docker Compose stack](deploy/README.md#run-the-complete-stack-locally)
 
 ### Local API documentation
 
@@ -121,7 +121,7 @@ The project covers both interface design and implementation. README screenshots 
 - [Code tour](docs/PROJECT_GUIDE.md#code-tour)
 - [Architecture](docs/PROJECT_GUIDE.md#architecture)
 - [API](docs/PROJECT_GUIDE.md#api)
-- [Deployment](docs/PROJECT_GUIDE.md#deployment)
+- [Deployment overview](docs/PROJECT_GUIDE.md#deployment) · [Lightsail setup](deploy/README.md#first-installation) · [Deploy a verified release](deploy/README.md#deploy-a-verified-release)
 
 ## Next steps
 

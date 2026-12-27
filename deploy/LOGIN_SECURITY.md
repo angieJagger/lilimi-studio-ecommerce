@@ -1,4 +1,4 @@
-# Request rate limiting
+# Authentication and request security
 
 Rate limits use persistent PostgreSQL counters in `request_rate_limits`.
 Migration V28 renames the table created by V27 without removing counters.
@@ -74,5 +74,57 @@ People sharing one public IP address share source-based limits.
 IP limits alone do not stop distributed abuse. An attacker may temporarily
 exhaust a known account's login budget.
 
-CAPTCHA, administrator MFA and additional edge protection remain future
-work.
+## Administrator multi-factor authentication
+
+Administrator accounts support time-based one-time passwords (TOTP)
+and single-use recovery codes.
+
+TOTP secrets are encrypted using AES-256-GCM before being persisted
+in PostgreSQL. Recovery codes are stored as hashes.
+
+### Encryption key configuration
+
+Configure the following environment variable on the deployment server:
+
+`LILIMI_SECURITY_MFA_ENCRYPTION_KEY`
+
+The value must be a Base64-encoded, cryptographically random 32-byte key.
+
+- Generate a unique key for each independent deployment.
+- Keep the same key across application restarts and deployments.
+- Never commit the key to version control.
+- Never include the key in application logs or support reports.
+- Maintain a protected off-host backup of the key.
+
+The deployment Compose override requires a non-empty encryption key.
+The application validates its encoding and length when performing
+MFA encryption or decryption.
+
+### Key recovery and rotation
+
+Restoring an existing database requires the corresponding encryption
+key to decrypt previously stored TOTP secrets.
+
+Replacing the key without re-encrypting existing secrets prevents
+those secrets from being decrypted.
+
+Key rotation must therefore be performed through a controlled
+migration with a verified recovery procedure.
+
+See [Deployment recovery](RECOVERY.md) for backup and restoration
+procedures.
+
+## Public form protection
+
+Cloudflare Turnstile provides an additional verification layer
+for supported public operations when enabled.
+
+Configuration is provided through the following environment variables:
+
+- `TURNSTILE_ENABLED`
+- `TURNSTILE_SITE_KEY`
+- `TURNSTILE_SECRET_KEY`
+- `TURNSTILE_ALLOWED_HOSTNAMES`
+
+Turnstile complements server-side rate limiting.
+The secret key must remain accessible only to the backend.
