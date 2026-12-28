@@ -22,18 +22,6 @@
     "retry": "Spróbuj ponownie",
     "empty": "Brak produktów w tej kategorii."
   },
-  "demoProducts": {
-    "forestDragon": {
-      "name": "Wzór haftu „Leśny smok”",
-      "type": "Plik cyfrowy"
-    },
-    "embroideredShirt": {
-      "name": "Koszulka z haftem",
-      "type": "Produkt fizyczny",
-      "description": "Wykonywana na zamówienie",
-      "pricePrefix": "od"
-    }
-  },
   "productDetail": {
     "enlargeImage": "Powiększ zdjęcie produktu",
     "closeImage": "Zamknij powiększenie",
