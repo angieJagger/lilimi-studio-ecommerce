@@ -121,6 +121,19 @@ public class UserAccount {
     return emailVerificationRequired;
   }
 
+  public boolean canResetPassword() {
+    return enabled
+      && role == UserRole.CUSTOMER
+      && (!emailVerificationRequired || emailVerified);
+  }
+
+  public boolean canReceiveEmailVerification() {
+    return enabled
+      && role == UserRole.CUSTOMER
+      && emailVerificationRequired
+      && !emailVerified;
+  }
+
   public void requireEmailVerification() {
     if (role != UserRole.CUSTOMER) {
       throw new IllegalStateException(
