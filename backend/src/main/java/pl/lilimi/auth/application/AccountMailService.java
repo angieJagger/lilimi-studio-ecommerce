@@ -64,7 +64,7 @@ public class AccountMailService {
       throw new AccountMailSenderUnavailableException();
     }
 
-    var locale = messages.languageCode(language);
+    var locale = CustomerMessages.languageCode(language);
     var link = site.publicBaseUrl() + "/" + locale + "/account/" + template.action()
       + "#token=" + rawToken;
 

@@ -22,18 +22,6 @@
     "retry": "Try again",
     "empty": "There are no products in this category."
   },
-  "demoProducts": {
-    "forestDragon": {
-      "name": "Forest Dragon embroidery pattern",
-      "type": "Digital file"
-    },
-    "embroideredShirt": {
-      "name": "Embroidered T-shirt",
-      "type": "Physical product",
-      "description": "Made to order",
-      "pricePrefix": "from"
-    }
-  },
   "productDetail": {
     "enlargeImage": "Enlarge product image",
     "closeImage": "Close enlarged image",
