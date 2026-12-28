@@ -12,11 +12,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import pl.lilimi.auth.persistence.UserAccountRepository;
 import pl.lilimi.auth.application.LoginRateLimiter;
@@ -25,6 +26,7 @@ import pl.lilimi.security.application.PublicFormRateLimiter;
 import pl.lilimi.security.turnstile.TurnstileFilter;
 import pl.lilimi.security.turnstile.TurnstileVerifier;
 
+import static pl.lilimi.security.SessionCookieConfiguration.SESSION_COOKIE_NAME;
 
 @Configuration
 @EnableWebSecurity
@@ -133,6 +135,7 @@ public class SecurityConfig {
       })
       .csrf(csrf -> csrf
         .spa()
+        .csrfTokenRepository(csrfTokenRepository())
         .ignoringRequestMatchers(
           PathPatternRequestMatcher.withDefaults().matcher(
             HttpMethod.POST,
@@ -170,7 +173,7 @@ public class SecurityConfig {
         .logoutUrl("/api/auth/logout")
         .invalidateHttpSession(true)
         .clearAuthentication(true)
-        .deleteCookies("JSESSIONID")
+        .deleteCookies(SESSION_COOKIE_NAME)
         .logoutSuccessHandler((request, response, authentication) ->
           response.setStatus(204)
         )
@@ -185,5 +188,13 @@ public class SecurityConfig {
         )
       );
     return http.build();
+  }
+
+  private static CookieCsrfTokenRepository csrfTokenRepository() {
+    var repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+
+    repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+
+    return repository;
   }
 }

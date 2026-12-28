@@ -81,10 +81,13 @@ class SecurityConfigTest {
 
   @Test
   void shouldIssueCsrfCookieWithoutLogin() throws Exception {
-    mockMvc.perform(get("/api/auth/csrf"))
+    mockMvc.perform(get("/api/auth/csrf").secure(true))
       .andExpect(status().isNoContent())
       .andExpect(cookie().exists("XSRF-TOKEN"))
-      .andExpect(cookie().httpOnly("XSRF-TOKEN", false));
+      .andExpect(cookie().httpOnly("XSRF-TOKEN", false))
+      .andExpect(cookie().secure("XSRF-TOKEN", true))
+      .andExpect(cookie().path("XSRF-TOKEN", "/"))
+      .andExpect(cookie().sameSite("XSRF-TOKEN", "Lax"));
   }
 
   @Test
