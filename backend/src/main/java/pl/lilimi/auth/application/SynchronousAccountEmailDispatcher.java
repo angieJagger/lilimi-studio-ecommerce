@@ -59,22 +59,9 @@ public class SynchronousAccountEmailDispatcher
         "New account email could not be prepared"
       ));
 
-    var claim = prepared.claim();
+    prepared.sendVia(mailService);
 
-    switch (claim.type()) {
-      case PASSWORD_RESET -> mailService.sendPasswordReset(
-        prepared.email(),
-        prepared.rawToken(),
-        claim.language()
-      );
-      case EMAIL_VERIFICATION -> mailService.sendEmailVerification(
-        prepared.email(),
-        prepared.rawToken(),
-        claim.language()
-      );
-    }
-
-    if (!queue.complete(claim, clock.instant())) {
+    if (!queue.complete(prepared.claim(), clock.instant())) {
       throw new IllegalStateException(
         "Account email completion failed"
       );

@@ -96,6 +96,17 @@ public class AccountEmailPreparationService {
     String email,
     String rawToken
   ) {
+    void sendVia(AccountMailService mailService) {
+      switch (claim.type()) {
+        case PASSWORD_RESET -> mailService.sendPasswordReset(
+          email, rawToken, claim.language()
+        );
+        case EMAIL_VERIFICATION -> mailService.sendEmailVerification(
+          email, rawToken, claim.language()
+        );
+      }
+    }
+
     @Override
     public String toString() {
       return "PreparedEmail[type=" + claim.type() + ", redacted]";

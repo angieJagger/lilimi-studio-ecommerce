@@ -84,7 +84,7 @@ public class AccountEmailProcessor {
     var claim = prepared.claim();
 
     try {
-      send(prepared);
+      prepared.sendVia(mailService);
     } catch (
       AccountMailSenderUnavailableException
       | MailException
@@ -99,23 +99,6 @@ public class AccountEmailProcessor {
       log.warn(
         "Account email completion rejected for email {}",
         claim.id()
-      );
-    }
-  }
-
-  private void send(PreparedEmail prepared) {
-    var claim = prepared.claim();
-
-    switch (claim.type()) {
-      case PASSWORD_RESET -> mailService.sendPasswordReset(
-        prepared.email(),
-        prepared.rawToken(),
-        claim.language()
-      );
-      case EMAIL_VERIFICATION -> mailService.sendEmailVerification(
-        prepared.email(),
-        prepared.rawToken(),
-        claim.language()
       );
     }
   }

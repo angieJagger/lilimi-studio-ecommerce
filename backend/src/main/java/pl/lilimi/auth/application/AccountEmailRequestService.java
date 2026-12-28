@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.lilimi.auth.domain.AccountEmailType;
 import pl.lilimi.auth.domain.UserAccount;
 import pl.lilimi.auth.persistence.AccountEmailRepository;
+import pl.lilimi.shared.i18n.CustomerMessages;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -49,7 +50,7 @@ public class AccountEmailRequestService {
     var emailId = queue.enqueue(
       account,
       type,
-      resolveLanguage(language),
+      CustomerMessages.languageCode(language),
       now,
       now.plus(requestValidity(type))
     );
@@ -62,9 +63,5 @@ public class AccountEmailRequestService {
       case PASSWORD_RESET -> PasswordResetService.TOKEN_VALIDITY;
       case EMAIL_VERIFICATION -> EmailVerificationService.TOKEN_VALIDITY;
     };
-  }
-
-  private String resolveLanguage(String language) {
-    return "pl".equals(language) ? "pl" : "en";
   }
 }
