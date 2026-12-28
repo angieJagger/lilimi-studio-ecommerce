@@ -63,6 +63,49 @@ class PublicFormRateLimiterTest {
   }
 
   @Test
+  void shouldAllowTenPasswordResetRequestsAndRejectEleventh() {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      assertThat(limiter.reservePasswordReset(SOURCE)).isZero();
+    }
+
+    assertThat(limiter.reservePasswordReset(SOURCE))
+      .isEqualTo(900);
+  }
+
+  @Test
+  void shouldRestorePasswordResetBudgetAfterFifteenMinutes() {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      limiter.reservePasswordReset(SOURCE);
+    }
+
+    when(clock.instant()).thenReturn(NOW.plusSeconds(899));
+
+    assertThat(limiter.reservePasswordReset(SOURCE))
+      .isEqualTo(1);
+
+    when(clock.instant()).thenReturn(NOW.plusSeconds(900));
+
+    assertThat(limiter.reservePasswordReset(SOURCE)).isZero();
+  }
+
+  @Test
+  void shouldKeepPasswordResetBudgetSeparateFromOtherSourcesAndForms() {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      limiter.reservePasswordReset(SOURCE);
+    }
+
+    assertThat(limiter.reservePasswordReset(SOURCE)).isPositive();
+
+    assertThat(limiter.reservePasswordReset("203.0.113.20")).isZero();
+    assertThat(limiter.reserveRegistration(SOURCE)).isZero();
+    assertThat(limiter.reserveInquiry(SOURCE)).isZero();
+    assertThat(limiter.reserveDownloadLink(SOURCE)).isZero();
+    assertThat(limiter.reserveOrderRequest(SOURCE)).isZero();
+    assertThat(limiter.reserveOrder(SOURCE)).isZero();
+    assertThat(limiter.reserveQuantityCheck(SOURCE)).isZero();
+  }
+
+  @Test
   void shouldKeepInquiryAndRegistrationBudgetsSeparate() {
     for (int attempt = 0; attempt < 5; attempt++) {
       limiter.reserveInquiry(SOURCE);
@@ -155,5 +198,17 @@ class PublicFormRateLimiterTest {
 
     assertThat(limiter.reserveDownloadLink("203.0.113.20"))
       .isZero();
+  }
+
+
+  @Test
+  void shouldAllowTenVerificationResendsAndRejectEleventh() {
+    for (int attempt = 0; attempt < 10; attempt++) {
+      assertThat(limiter.reserveVerificationResend(SOURCE)).isZero();
+    }
+
+    assertThat(limiter.reserveVerificationResend(SOURCE))
+      .isEqualTo(900);
+    assertThat(limiter.reservePasswordReset(SOURCE)).isZero();
   }
 }

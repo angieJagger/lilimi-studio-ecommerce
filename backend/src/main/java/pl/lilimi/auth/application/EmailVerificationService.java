@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lilimi.auth.domain.EmailVerificationToken;
-import pl.lilimi.auth.domain.UserRole;
 import pl.lilimi.auth.persistence.EmailVerificationTokenRepository;
 import pl.lilimi.auth.persistence.UserAccountRepository;
 
@@ -44,12 +43,7 @@ public class EmailVerificationService {
     var account = accounts.findByIdForUpdate(accountId)
       .orElseThrow(() -> new IllegalStateException("Account not found"));
 
-    if (
-      !account.isEnabled() ||
-        account.getRole() != UserRole.CUSTOMER ||
-        !account.isEmailVerificationRequired() ||
-        account.isEmailVerified()
-    ) {
+    if (!account.canReceiveEmailVerification()) {
       throw new IllegalStateException(
         "Account does not require email verification"
       );
@@ -93,10 +87,7 @@ public class EmailVerificationService {
 
     if (
       !token.isUsableAt(now) ||
-        !account.isEnabled() ||
-        account.getRole() != UserRole.CUSTOMER ||
-        !account.isEmailVerificationRequired() ||
-        account.isEmailVerified()
+        !account.canReceiveEmailVerification()
     ) {
       throw invalidToken();
     }
