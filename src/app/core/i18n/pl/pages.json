@@ -33,15 +33,15 @@
       "closing": "Twoje miejsce w sieci."
     },
     "offer": {
-      "title": "W czym mogę Ci pomóc?",
+      "title": "W czym możemy Ci pomóc?",
       "inquire": "Zapytaj o projekt",
       "graphic": {
         "title": "Projektowanie graficzne i UX/UI",
-        "description": "Projekty stron i interfejsów, identyfikacja wizualna oraz materiały do druku i internetu. Przygotowuję również grafikę do haftu maszynowego — digitalizację."
+        "description": "Projekty stron i interfejsów, identyfikacja wizualna oraz materiały do druku i internetu. Przygotowujemy również grafikę do haftu maszynowego — digitalizację."
       },
       "web": {
         "title": "Strony i aplikacje internetowe",
-        "description": "Responsywne strony i aplikacje dopasowane do Twoich potrzeb. Pomagam przejść od pomysłu i projektu interfejsu do działającego rozwiązania."
+        "description": "Responsywne strony i aplikacje dopasowane do Twoich potrzeb. Pomagamy przejść od pomysłu i projektu interfejsu do działającego rozwiązania."
       }
     },
     "customOrder": {
@@ -210,7 +210,7 @@
   },
   "servicesOverview": {
     "title": "Usługi Lilimi Studio",
-    "intro": "Od projektu wizualnego po działającą stronę — pomagam tworzyć interfejsy, strony internetowe, materiały graficzne i pliki do haftu.",
+    "intro": "Od projektu wizualnego po działającą stronę — pomagamy tworzyć interfejsy, strony internetowe, materiały graficzne i pliki do haftu.",
     "inquire": "Zapytaj o projekt",
     "items": {
       "uxUi": {

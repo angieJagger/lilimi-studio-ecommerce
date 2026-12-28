@@ -33,15 +33,15 @@
       "closing": "Your place online."
     },
     "offer": {
-      "title": "How can I help?",
+      "title": "How can we help?",
       "inquire": "Discuss your project",
       "graphic": {
         "title": "Graphic design and UX/UI",
-        "description": "Website and interface design, visual identities, and materials for print and digital use. I also digitize artwork for machine embroidery."
+        "description": "Website and interface design, visual identities, and materials for print and digital use. We also digitize artwork for machine embroidery."
       },
       "web": {
         "title": "Websites and web applications",
-        "description": "Responsive websites and applications tailored to your needs. I help turn your idea and interface design into a working solution."
+        "description": "Responsive websites and applications tailored to your needs. We help turn your idea and interface design into a working solution."
       }
     },
     "customOrder": {
@@ -210,7 +210,7 @@
   },
   "servicesOverview": {
     "title": "Lilimi Studio services",
-    "intro": "From visual design to a working website — I help create interfaces, websites, graphic materials and machine embroidery files.",
+    "intro": "From visual design to a working website — We help create interfaces, websites, graphic materials and machine embroidery files.",
     "inquire": "Discuss your project",
     "items": {
       "uxUi": {
