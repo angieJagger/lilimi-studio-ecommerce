@@ -27,6 +27,10 @@ public class TurnstileVerifier {
     this.client = client;
   }
 
+  public boolean isEnabled() {
+    return properties.isEnabled();
+  }
+
   public void verify(String token, String expectedAction) {
     if (expectedAction == null || expectedAction.isBlank()) {
       throw new IllegalArgumentException(
