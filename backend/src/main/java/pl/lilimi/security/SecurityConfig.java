@@ -1,12 +1,16 @@
 package pl.lilimi.security;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -18,6 +22,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.transaction.TransactionException;
 
 import pl.lilimi.auth.persistence.UserAccountRepository;
 import pl.lilimi.auth.application.LoginRateLimiter;
@@ -35,6 +40,8 @@ import static pl.lilimi.security.SessionCookieConfiguration.SESSION_COOKIE_NAME;
 )
 public class SecurityConfig {
 
+  private static final Logger log =
+    LoggerFactory.getLogger(SecurityConfig.class);
 
   @Bean
   public SecurityFilterChain securityFilterChain(
@@ -47,7 +54,7 @@ public class SecurityConfig {
   ) throws Exception {
 
     http
-      .addFilterBefore(new LoginRateLimitFilter(loginRateLimiter),
+      .addFilterBefore(new LoginRateLimitFilter(loginRateLimiter, turnstileVerifier),
         UsernamePasswordAuthenticationFilter.class)
       .addFilterAfter(
         new TurnstileFilter(turnstileVerifier),
@@ -155,6 +162,7 @@ public class SecurityConfig {
         .passwordParameter("password")
         .successHandler((request, response, authentication) -> {
           AdminMfaSession.clear(request.getSession(false));
+          releaseLoginReservation(request);
           response.setHeader("Cache-Control", "no-store");
 
           boolean admin = authentication.getAuthorities().stream()
@@ -196,5 +204,18 @@ public class SecurityConfig {
     repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
 
     return repository;
+  }
+
+  private static void releaseLoginReservation(
+    HttpServletRequest request
+  ) {
+    try {
+      LoginRateLimitFilter.releaseAccountReservation(request);
+    } catch (DataAccessException | TransactionException exception) {
+      log.warn(
+        "Failed to release account rate limit reservation after successful authentication",
+        exception
+      );
+    }
   }
 }

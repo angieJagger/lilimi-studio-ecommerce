@@ -252,7 +252,7 @@ describe('AuthSessionService', () => {
       result = user;
     });
 
-    expect(api.login).toHaveBeenCalledExactlyOnceWith(request);
+    expect(api.login).toHaveBeenCalledExactlyOnceWith(request, null);
     expect(result).toEqual(admin);
     expect(service.user()).toEqual(admin);
     expect(service.isAuthenticated()).toBe(true);

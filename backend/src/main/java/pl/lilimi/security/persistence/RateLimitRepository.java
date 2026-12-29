@@ -2,6 +2,7 @@ package pl.lilimi.security.persistence;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -12,11 +13,32 @@ public class RateLimitRepository {
 
   private final JdbcTemplate jdbc;
 
+  public record Reservation(
+    Instant windowExpiry,
+    long retryAfterSeconds
+  ) {
+    public boolean accepted() {
+      return retryAfterSeconds == 0;
+    }
+  }
+
   public RateLimitRepository(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
   }
 
+  @Transactional
   public long reserve(
+    String key,
+    int limit,
+    Instant now,
+    Instant expiry
+  ) {
+    return reserveWithDetails(key, limit, now, expiry)
+      .retryAfterSeconds();
+  }
+
+  @Transactional
+  public Reservation reserveWithDetails(
     String key,
     int limit,
     Instant now,
@@ -54,7 +76,7 @@ public class RateLimitRepository {
     );
 
     if (!accepted.isEmpty()) {
-      return 0;
+      return new Reservation(accepted.getFirst(), 0);
     }
 
     Instant retryAt = jdbc.queryForObject(
@@ -68,7 +90,55 @@ public class RateLimitRepository {
     );
 
     long remainingMillis = Duration.between(now, retryAt).toMillis();
-    return Math.max(1, (remainingMillis + 999) / 1000);
+    long retryAfterSeconds = Math.max(1, (remainingMillis + 999) / 1000);
+
+    return new Reservation(retryAt, retryAfterSeconds);
+  }
+
+  @Transactional
+  public void release(String key, Instant windowExpiry) {
+    var expiry = Timestamp.from(windowExpiry);
+
+    var attempts = jdbc.query(
+      """
+      SELECT attempt_count
+      FROM request_rate_limits
+      WHERE bucket_key = ?
+        AND expires_at = ?
+      FOR UPDATE
+      """,
+      (rs, row) -> rs.getInt(1),
+      key,
+      expiry
+    );
+
+    if (attempts.isEmpty()) {
+      return;
+    }
+
+    if (attempts.getFirst() == 1) {
+      jdbc.update(
+        """
+        DELETE FROM request_rate_limits
+        WHERE bucket_key = ?
+          AND expires_at = ?
+        """,
+        key,
+        expiry
+      );
+      return;
+    }
+
+    jdbc.update(
+      """
+      UPDATE request_rate_limits
+      SET attempt_count = attempt_count - 1
+      WHERE bucket_key = ?
+        AND expires_at = ?
+      """,
+      key,
+      expiry
+    );
   }
 
   public int deleteExpiredBefore(Instant cutoff) {

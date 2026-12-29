@@ -1,4 +1,4 @@
-export type TurnstileAction = 'project-inquiry' | 'registration' | 'checkout';
+export type TurnstileAction = 'project-inquiry' | 'registration' | 'checkout' | 'login';
 
 export interface TurnstileRenderOptions {
   sitekey: string;

@@ -8,6 +8,9 @@ import { AuthApiService } from '../../core/auth/auth-api.service';
 import type { CurrentUser } from '../../core/auth/auth.model';
 import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 import { CustomerLogin } from './customer-login';
+import { By } from '@angular/platform-browser';
+import { TurnstileWidget } from '../../core/turnstile/turnstile-widget';
+import { provideDisabledTurnstileTesting } from '../../testing/turnstile-testing';
 
 describe('CustomerLogin', () => {
   let fixture: ComponentFixture<CustomerLogin>;
@@ -41,7 +44,11 @@ describe('CustomerLogin', () => {
 
     await TestBed.configureTestingModule({
       imports: [CustomerLogin, getTranslocoTestingModule()],
-      providers: [{ provide: AuthApiService, useValue: api }, provideRouter([])],
+      providers: [
+        { provide: AuthApiService, useValue: api },
+        provideRouter([]),
+        provideDisabledTurnstileTesting(),
+      ],
     }).compileComponents();
 
     await openPage();
@@ -97,10 +104,13 @@ describe('CustomerLogin', () => {
     await submitForm();
     await submitForm();
 
-    expect(api.login).toHaveBeenCalledExactlyOnceWith({
+  expect(api.login).toHaveBeenCalledExactlyOnceWith(
+    {
       email: customer.email,
       password: 'Customer-password!',
-    });
+    },
+    null,
+  );
 
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
 
@@ -132,6 +142,85 @@ describe('CustomerLogin', () => {
 
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
   });
+
+    function turnstileWidget(): TurnstileWidget {
+      return fixture.debugElement.query(By.directive(TurnstileWidget))
+        .componentInstance as TurnstileWidget;
+    }
+
+    function submitButton(): HTMLButtonElement {
+      return element.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    }
+
+    async function failLogin(status: number, code?: string): Promise<void> {
+      const failedLogin = loginResult;
+
+      loginResult = new Subject<CurrentUser | null>();
+      api.login.mockReturnValue(loginResult.asObservable());
+
+      failedLogin.error(new HttpErrorResponse({ status, error: code ? { code } : null }));
+      await fixture.whenStable();
+    }
+
+    async function requireVerification(): Promise<void> {
+      await fillValidForm();
+      await submitForm();
+      await failLogin(403, 'LOGIN_VERIFICATION_REQUIRED');
+    }
+
+    it('should show verification only when the server requires it', async () => {
+      expect(element.querySelector('app-turnstile-widget')).toBeNull();
+
+      await requireVerification();
+
+      expect(element.querySelector('app-turnstile-widget')).not.toBeNull();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+        'potrzebna jest dodatkowa weryfikacja',
+      );
+      expect(element.querySelector<HTMLInputElement>('#customer-login-password')?.value).toBe(
+        'Customer-password!',
+      );
+    });
+
+    it('should wait for verification and then send its token', async () => {
+      await requireVerification();
+
+      turnstileWidget().stateChange.emit({ ready: false, token: null });
+      await fixture.whenStable();
+
+      expect(submitButton().disabled).toBe(true);
+      await submitForm();
+      expect(api.login).toHaveBeenCalledOnce();
+
+      turnstileWidget().stateChange.emit({ ready: true, token: 'login-token' });
+      await fixture.whenStable();
+
+      expect(submitButton().disabled).toBe(false);
+      await submitForm();
+
+      expect(api.login).toHaveBeenLastCalledWith(
+        { email: customer.email, password: 'Customer-password!' },
+        'login-token',
+      );
+    });
+
+    it.each([
+      [401, undefined, 'Niepoprawny adres e-mail lub hasło'],
+      [403, 'TURNSTILE_REJECTED', 'Weryfikacja wygasła'],
+      [503, 'TURNSTILE_UNAVAILABLE', 'Nie udało się uruchomić weryfikacji'],
+    ])('should renew the token after a failed attempt (%s %s)', async (status, code, message) => {
+      await requireVerification();
+      const reset = vi.spyOn(turnstileWidget(), 'reset');
+
+      turnstileWidget().stateChange.emit({ ready: true, token: 'login-token' });
+      await fixture.whenStable();
+      await submitForm();
+      await failLogin(status, code);
+
+      expect(reset).toHaveBeenCalledOnce();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(message);
+      expect(element.querySelector<HTMLInputElement>('#customer-login-password')?.value).toBe('');
+    });
 
   it('should restore an existing customer session', async () => {
     fixture.destroy();

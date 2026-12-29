@@ -74,6 +74,7 @@
       "sessionUnavailable": "Nie udało się sprawdzić sesji. Odśwież stronę i spróbuj ponownie.",
       "invalidCredentials": "Niepoprawny adres e-mail lub hasło.",
       "tooManyAttempts": "Zbyt wiele prób logowania. Odczekaj przed kolejną próbą.",
+      "verificationRequired": "Ze względów bezpieczeństwa potrzebna jest dodatkowa weryfikacja. Poczekaj, aż się zakończy, i zaloguj się ponownie.",
       "loginUnavailable": "Nie udało się zalogować. Spróbuj ponownie później.",
       "logoutUnavailable": "Nie udało się wylogować. Spróbuj ponownie."
     }
