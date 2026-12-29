@@ -182,6 +182,62 @@ describe('CustomerLogin', () => {
       );
     });
 
+      it('should clear verification when the email changes', async () => {
+        await requireVerification();
+
+        turnstileWidget().stateChange.emit({
+          ready: true,
+          token: 'previous-account-token',
+        });
+
+        await fixture.whenStable();
+        await fillField('email', 'another@example.com');
+
+        expect(element.querySelector('app-turnstile-widget')).toBeNull();
+        expect(element.querySelector('[role="alert"]')).toBeNull();
+        expect(element.querySelector<HTMLInputElement>('#customer-login-password')?.value).toBe('');
+
+        await fillField('password', 'Another-password!');
+        await submitForm();
+
+        expect(api.login).toHaveBeenLastCalledWith(
+          {
+            email: 'another@example.com',
+            password: 'Another-password!',
+          },
+          null,
+        );
+      });
+
+      it('should preserve verification when only the email case changes', async () => {
+        await requireVerification();
+
+        await fillField('email', customer.email.toUpperCase());
+
+        expect(element.querySelector('app-turnstile-widget')).not.toBeNull();
+        expect(element.querySelector<HTMLInputElement>('#customer-login-password')?.value).toBe(
+          'Customer-password!',
+        );
+      });
+
+      it('should allow changing accounts when verification is unavailable', async () => {
+        await requireVerification();
+
+        turnstileWidget().stateChange.emit({
+          ready: false,
+          token: null,
+        });
+
+        await fixture.whenStable();
+
+        expect(submitButton().disabled).toBe(true);
+
+        await fillField('email', 'another@example.com');
+
+        expect(element.querySelector('app-turnstile-widget')).toBeNull();
+        expect(submitButton().disabled).toBe(false);
+      });
+
     it('should wait for verification and then send its token', async () => {
       await requireVerification();
 

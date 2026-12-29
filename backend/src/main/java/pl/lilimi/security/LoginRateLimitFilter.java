@@ -8,6 +8,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import pl.lilimi.auth.application.LoginRateLimiter;
@@ -81,7 +82,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
       logger.warn("Turnstile is unavailable during login verification");
       reject(response, 503, 30, "TURNSTILE_UNAVAILABLE");
       return;
-    } catch (DataAccessException exception) {
+    } catch (DataAccessException | TransactionException exception) {
       logger.error("Login rate limit storage is unavailable");
       reject(response, 503, 60, "LOGIN_UNAVAILABLE");
       return;
