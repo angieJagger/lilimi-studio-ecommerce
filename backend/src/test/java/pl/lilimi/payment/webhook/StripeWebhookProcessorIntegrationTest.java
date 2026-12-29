@@ -253,6 +253,39 @@ class StripeWebhookProcessorIntegrationTest {
   }
 
   @Test
+  void shouldConfirmPaymentUsingConfiguredWebhookApiVersion()
+    throws Exception {
+
+    String webhookApiVersion = "2026-09-30.endive";
+
+    var event = event(
+      "checkout.session.completed",
+      "complete",
+      "paid",
+      2900,
+      "pi_test_api_compatibility",
+      webhookApiVersion
+    );
+
+    assertThat(event.getApiVersion())
+      .isEqualTo(webhookApiVersion);
+
+    processor.process(event);
+
+    var saved = savedAttempt();
+
+    assertThat(saved.getStatus())
+      .isEqualTo(PaymentAttemptStatus.SUCCEEDED);
+    assertThat(saved.getStripeCheckoutSessionId())
+      .isEqualTo(sessionId);
+    assertThat(saved.getStripePaymentIntentId())
+      .isEqualTo("pi_test_api_compatibility");
+    assertThat(saved.getPaidAt())
+      .isEqualTo(Instant.ofEpochSecond(event.getCreated()));
+    assertThat(eventCount(event.getId())).isEqualTo(1L);
+  }
+
+  @Test
   void shouldIgnoreRepeatedEvent() throws Exception {
     var event = event(
       "checkout.session.completed",
@@ -1487,6 +1520,24 @@ class StripeWebhookProcessorIntegrationTest {
     long amount,
     String paymentIntent
   ) throws Exception {
+    return event(
+      type,
+      sessionStatus,
+      paymentStatus,
+      amount,
+      paymentIntent,
+      Stripe.API_VERSION
+    );
+  }
+
+  private Event event(
+    String type,
+    String sessionStatus,
+    String paymentStatus,
+    long amount,
+    String paymentIntent,
+    String apiVersion
+  ) throws Exception {
     String eventId = "evt_" + UUID.randomUUID();
     eventIds.add(eventId);
 
@@ -1526,7 +1577,7 @@ class StripeWebhookProcessorIntegrationTest {
       }
       """.formatted(
       eventId,
-      Stripe.API_VERSION,
+      apiVersion,
       timestamp,
       type,
       sessionId,
