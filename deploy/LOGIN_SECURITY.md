@@ -9,6 +9,7 @@ Migration V28 renames the table created by V27 without removing counters.
 | --- | --- | ---: | ---: |
 | Login | Normalized email | 5 attempts | 5 minutes |
 | Login | Source address | 30 attempts | 5 minutes |
+| Login after verification | Normalized email | 5 attempts | 5 minutes |
 | Inquiry | Source address | 5 attempts | 15 minutes |
 | Registration | Source address | 10 attempts | 1 hour |
 | Password reset request | Source address | 10 attempts | 15 minutes |
@@ -21,6 +22,7 @@ Migration V28 renames the table created by V27 without removing counters.
 Login limits are configurable through:
 
 - `lilimi.security.login.account-attempts`
+- `lilimi.security.login.verified-account-attempts`
 - `lilimi.security.login.source-attempts`
 - `lilimi.security.login.window-seconds`
 
@@ -56,6 +58,29 @@ Rejected requests do not extend the fixed window.
 Login and public-form filters return HTTP 503 if counter storage is
 unavailable. They do not bypass protection.
 
+## Adaptive login verification
+
+Successful password authentication releases its account attempt.
+The source attempt is never released.
+
+When the account limit is exhausted and Turnstile is enabled, login
+requires a Turnstile token issued for the `login` action. A valid token
+grants an attempt from a separate, limited account budget.
+
+| Situation | Response |
+| --- | --- |
+| Missing token | HTTP 403 `LOGIN_VERIFICATION_REQUIRED` |
+| Rejected token | HTTP 403 `TURNSTILE_REJECTED` |
+| Turnstile unavailable | HTTP 503 `TURNSTILE_UNAVAILABLE` |
+| Verified budget exhausted | HTTP 429 `LOGIN_RATE_LIMITED` |
+| Source limit exhausted | HTTP 429 `LOGIN_RATE_LIMITED` |
+
+Rejected tokens do not consume the verified budget. Turnstile never
+bypasses the source limit or administrator MFA. When Turnstile is
+disabled, an exhausted account limit returns HTTP 429.
+
+The response does not reveal whether the account exists.
+
 ## Storage and cleanup
 
 Counters survive backend restarts and are shared by instances using the
@@ -85,7 +110,8 @@ The deployment workflow does not copy the server's Caddyfile automatically.
 People sharing one public IP address share source-based limits.
 
 IP limits alone do not stop distributed abuse. An attacker may temporarily
-exhaust a known account's login budget.
+exhaust a known account's login budget. Adaptive verification reduces this risk but does not eliminate it,
+because the verified budget is also limited.
 
 ## Account email protection
 

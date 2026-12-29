@@ -26,7 +26,7 @@ I am building Lilimi Studio for my own planned business. I design the interface 
 - Download links expire after seven days. Resend requests use CSRF protection, per-source rate limits and a per-order cooldown; earlier links keep their original expiry dates.
 - Order and inquiry work queues with filters, search, archive views, per-administrator read tracking and URL-preserved navigation.
 - Private project inquiry attachments for logos, artwork and visual references, with file validation and administrator-only downloads.
-- Cloudflare Turnstile protection for registration and project inquiries, with server-side token, hostname and action validation.
+- Cloudflare Turnstile protection for registration, project inquiries, checkout and repeated login attempts, with server-side token, hostname and action validation.
 - Mandatory administrator MFA with authenticator codes, encrypted TOTP secrets, hashed single-use recovery codes and account-level rate limiting.
 - PostgreSQL-backed HTTP sessions shared between backend instances.
 - Shared stock for base garments, independent of the selected embroidery size or placement.

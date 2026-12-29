@@ -485,7 +485,7 @@ docker compose down
 
 ### Optional: enable Cloudflare Turnstile locally
 
-Registration and project inquiries support Cloudflare Turnstile. Protection is disabled by default.
+Registration, project inquiries, checkout and repeated login attempts support Cloudflare Turnstile. Protection is disabled by default.
 
 For a manual local check, create a separate Managed widget in Cloudflare with `localhost` as its allowed hostname. Keep its keys separate from the deployed widget.
 
