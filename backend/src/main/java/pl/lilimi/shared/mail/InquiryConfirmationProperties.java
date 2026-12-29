@@ -16,5 +16,8 @@ public record InquiryConfirmationProperties(
 
   @Min(1)
   @Max(500)
-  int recoveryBatchSize
+  int recoveryBatchSize,
+
+  @Min(1)
+  int recipientLimitPerHour
 ) {}
