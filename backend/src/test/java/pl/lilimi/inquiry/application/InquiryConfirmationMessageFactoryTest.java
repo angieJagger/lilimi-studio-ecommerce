@@ -42,7 +42,7 @@ class InquiryConfirmationMessageFactoryTest {
       .isEqualTo("Test Studio — potwierdzenie otrzymania zapytania");
 
     assertThat(message.text())
-      .contains("Dziękuję za przesłanie zapytania do Test Studio!")
+      .contains("Dziękujemy za przesłanie zapytania do Test Studio!")
       .contains("Numer zapytania: " + inquiry.getId())
       .contains("Rodzaj projektu: Web development")
       .contains("Data zgłoszenia: 2026-12-21 12:30 UTC")
@@ -60,7 +60,7 @@ class InquiryConfirmationMessageFactoryTest {
       .isEqualTo("customer@example.com");
 
     assertThat(message.subject())
-      .isEqualTo("Test Studio — we have received your inquiry");
+      .isEqualTo("Test Studio — inquiry confirmation");
 
     assertThat(message.text())
       .contains("Thank you for contacting Test Studio!")

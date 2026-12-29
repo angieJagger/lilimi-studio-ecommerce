@@ -1,12 +1,9 @@
 package pl.lilimi.auth.application;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.HttpStatus;
-import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import pl.lilimi.shared.i18n.CustomerMessages;
 import pl.lilimi.shared.mail.MailSenderProperties;
@@ -64,10 +61,10 @@ public class AccountMailService {
   ) {
     var sender = mailSender.getIfAvailable();
     if (sender == null) {
-      throw mailUnavailable();
+      throw new AccountMailSenderUnavailableException();
     }
 
-    var locale = messages.languageCode(language);
+    var locale = CustomerMessages.languageCode(language);
     var link = site.publicBaseUrl() + "/" + locale + "/account/" + template.action()
       + "#token=" + rawToken;
 
@@ -79,11 +76,7 @@ public class AccountMailService {
       locale, template.messageKey() + ".body", shop.name(), link, formatValidity(locale, template.validity())
     ));
 
-    try {
-      sender.send(message);
-    } catch (MailException exception) {
-      throw mailUnavailable();
-    }
+    sender.send(message);
   }
 
   private String formatValidity(String language, Duration validity) {
@@ -91,12 +84,5 @@ public class AccountMailService {
       return messages.text(language, "mail.validity.hours", validity.toHours());
     }
     return messages.text(language, "mail.validity.minutes", validity.toMinutes());
-  }
-
-  private ResponseStatusException mailUnavailable() {
-    return new ResponseStatusException(
-      HttpStatus.SERVICE_UNAVAILABLE,
-      "EMAIL_DELIVERY_UNAVAILABLE"
-    );
   }
 }

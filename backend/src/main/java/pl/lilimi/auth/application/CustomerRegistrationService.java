@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lilimi.auth.api.RegisterCustomerRequest;
+import pl.lilimi.auth.domain.AccountEmailType;
 import pl.lilimi.auth.domain.UserAccount;
 import pl.lilimi.auth.domain.UserRole;
 import pl.lilimi.auth.persistence.UserAccountRepository;
@@ -18,19 +19,16 @@ public class CustomerRegistrationService {
 
   private final UserAccountRepository accounts;
   private final PasswordEncoder passwordEncoder;
-  private final EmailVerificationService verificationService;
-  private final AccountMailService mailService;
+  private final AccountEmailDispatcher emailDispatcher;
 
   public CustomerRegistrationService(
     UserAccountRepository accounts,
     PasswordEncoder passwordEncoder,
-    EmailVerificationService verificationService,
-    AccountMailService mailService
+    AccountEmailDispatcher emailDispatcher
   ) {
     this.accounts = accounts;
     this.passwordEncoder = passwordEncoder;
-    this.verificationService = verificationService;
-    this.mailService = mailService;
+    this.emailDispatcher = emailDispatcher;
   }
 
   @Transactional
@@ -59,11 +57,9 @@ public class CustomerRegistrationService {
       throw exception;
     }
 
-    String token = verificationService.issueToken(account.getId());
-
-    mailService.sendEmailVerification(
-      account.getEmail(),
-      token,
+    emailDispatcher.dispatch(
+      account,
+      AccountEmailType.EMAIL_VERIFICATION,
       request.resolvedLanguage()
     );
   }

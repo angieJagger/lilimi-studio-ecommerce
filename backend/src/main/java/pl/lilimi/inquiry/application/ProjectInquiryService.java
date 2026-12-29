@@ -23,6 +23,7 @@ public class ProjectInquiryService {
   private final AdminNotificationQueue adminNotifications;
   private final InquiryConfirmationEmailRepository confirmationEmails;
   private final InquiryConfirmationProperties confirmationProperties;
+  private final InquiryConfirmationRateLimiter confirmationRateLimiter;
   private final ApplicationEventPublisher eventPublisher;
 
   public ProjectInquiryService(
@@ -31,7 +32,8 @@ public class ProjectInquiryService {
     AdminNotificationQueue adminNotifications,
     InquiryConfirmationEmailRepository confirmationEmails,
     ApplicationEventPublisher eventPublisher,
-    InquiryConfirmationProperties confirmationProperties
+    InquiryConfirmationProperties confirmationProperties,
+    InquiryConfirmationRateLimiter confirmationRateLimiter
   ) {
     this.inquiries = inquiries;
     this.products = products;
@@ -39,6 +41,7 @@ public class ProjectInquiryService {
     this.confirmationEmails = confirmationEmails;
     this.eventPublisher = eventPublisher;
     this.confirmationProperties = confirmationProperties;
+    this.confirmationRateLimiter = confirmationRateLimiter;
   }
 
   @Transactional
@@ -73,6 +76,7 @@ public class ProjectInquiryService {
     adminNotifications.enqueueInquiry(saved.getId());
 
     if (confirmationProperties.enabled()
+      && confirmationRateLimiter.tryReserve(saved)
       && confirmationEmails.enqueue(saved.getId())) {
       eventPublisher.publishEvent(
         new InquiryConfirmationRequested(saved.getId())

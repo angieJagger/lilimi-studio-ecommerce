@@ -14,11 +14,6 @@ import java.time.Instant;
 public interface EmailVerificationTokenRepository
   extends JpaRepository<EmailVerificationToken, UUID> {
 
-  boolean existsByAccountIdAndCreatedAtAfter(
-    UUID accountId,
-    Instant after
-  );
-
   long countByAccountIdAndCreatedAtAfter(
     UUID accountId,
     Instant after

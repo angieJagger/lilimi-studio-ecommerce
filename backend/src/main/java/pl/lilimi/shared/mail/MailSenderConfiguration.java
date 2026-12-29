@@ -6,7 +6,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
   MailSenderProperties.class,
-  InquiryConfirmationProperties.class
+  InquiryConfirmationProperties.class,
+  AccountEmailProperties.class
 })
 public class MailSenderConfiguration {
 }

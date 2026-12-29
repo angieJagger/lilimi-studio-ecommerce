@@ -126,6 +126,44 @@ class PasswordResetTest {
   }
 
   @Test
+  void shouldAllowPasswordResetAfterRequestLimitIsExhausted()
+    throws Exception {
+
+    var token = requestToken();
+    var csrf = csrfCookie();
+
+    for (int attempt = 1; attempt < 10; attempt++) {
+      mockMvc.perform(post("/api/auth/request-password-reset")
+          .cookie(csrf)
+          .header("X-XSRF-TOKEN", csrf.getValue())
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(mapper.writeValueAsString(Map.of(
+            "email", "missing-" + attempt + "@example.com",
+            "language", "pl"
+          ))))
+        .andExpect(status().isNoContent());
+    }
+
+    mockMvc.perform(post("/api/auth/request-password-reset")
+        .cookie(csrf)
+        .header("X-XSRF-TOKEN", csrf.getValue())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(mapper.writeValueAsString(Map.of(
+          "email", EMAIL,
+          "language", "pl"
+        ))))
+      .andExpect(status().isTooManyRequests());
+
+    reset(token, NEW_PASSWORD, 204);
+
+    var account = accounts.findById(accountId).orElseThrow();
+
+    assertThat(account.getCredentialsVersion()).isEqualTo(1);
+    assertThat(passwordEncoder.matches(NEW_PASSWORD, account.getPasswordHash()))
+      .isTrue();
+  }
+
+  @Test
   void shouldInvalidateOtherTokensAfterSuccessfulReset() throws Exception {
     var firstToken = resetService.issueToken(accountId);
     var secondToken = resetService.issueToken(accountId);
