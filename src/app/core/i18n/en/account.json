@@ -74,6 +74,7 @@
       "sessionUnavailable": "Your session could not be checked. Refresh the page and try again.",
       "invalidCredentials": "Incorrect email address or password.",
       "tooManyAttempts": "Too many sign-in attempts. Please wait before trying again.",
+      "verificationRequired": "For security reasons, an additional check is required. Wait for it to finish, then sign in again.",
       "loginUnavailable": "Sign-in failed. Please try again later.",
       "logoutUnavailable": "Sign-out failed. Please try again."
     }

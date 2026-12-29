@@ -138,6 +138,21 @@ describe('AuthApiService', () => {
     expect(result).toEqual(currentUser);
   });
 
+  it('should send the verification token when logging in', () => {
+    service
+      .login({ email: 'admin@example.com', password: 'Test-only-password!' }, 'login-token')
+      .subscribe();
+
+    completeCsrfRequest();
+
+    const login = http.expectOne('/api/auth/login');
+
+    expect(login.request.headers.get('X-Turnstile-Token')).toBe('login-token');
+
+    login.flush(null, { status: 202, statusText: 'Accepted' });
+    completeCsrfRequest();
+  });
+
   it('should stop after rejected login and return the error', () => {
     let receivedError: HttpErrorResponse | undefined;
 

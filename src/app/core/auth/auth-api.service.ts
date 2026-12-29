@@ -49,9 +49,7 @@ export class AuthApiService {
       ...(request.language ? { language: request.language } : {}),
     };
 
-    const headers = turnstileToken
-      ? new HttpHeaders().set('X-Turnstile-Token', turnstileToken)
-      : new HttpHeaders();
+    const headers = this.turnstileHeaders(turnstileToken);
 
     return this.csrf
       .initialize()
@@ -60,14 +58,22 @@ export class AuthApiService {
       );
   }
 
-  login(request: LoginRequest): Observable<CurrentUser | null> {
+  login(
+    request: LoginRequest,
+    turnstileToken: string | null = null,
+  ): Observable<CurrentUser | null> {
     const body = new HttpParams()
       .set('email', request.email.trim())
       .set('password', request.password);
 
+    const headers = this.turnstileHeaders(turnstileToken);
+
     return this.csrf.initialize().pipe(
       switchMap(() =>
-        this.http.post<void>(`${this.baseUrl}/auth/login`, body, { observe: 'response' }),
+        this.http.post<void>(`${this.baseUrl}/auth/login`, body, {
+          headers,
+          observe: 'response',
+        }),
       ),
       switchMap((response) =>
         this.csrf
@@ -120,5 +126,9 @@ export class AuthApiService {
           this.http.post<void>(`${this.baseUrl}/auth/reset-password`, { token, password }),
         ),
       );
+  }
+
+  private turnstileHeaders(token: string | null): HttpHeaders {
+    return token ? new HttpHeaders().set('X-Turnstile-Token', token) : new HttpHeaders();
   }
 }

@@ -63,8 +63,11 @@ export class AuthSessionService {
     return refresh;
   }
 
-  login(request: LoginRequest): Observable<CurrentUser | null> {
-    return this.api.login(request).pipe(
+  login(
+    request: LoginRequest,
+    turnstileToken: string | null = null,
+  ): Observable<CurrentUser | null> {
+    return this.api.login(request, turnstileToken).pipe(
       tap((user) => {
         this.replaceSession(user);
         this.pendingMfa.set(user === null);

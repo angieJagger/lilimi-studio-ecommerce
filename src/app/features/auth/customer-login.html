@@ -102,7 +102,13 @@
       }
     </div>
 
-    <button class="button button--primary" type="submit" [disabled]="isSubmitting()">
+    @if (verificationRequired()) {
+    <app-turnstile-widget action="login" [language]="transloco.getActiveLang() === 'pl' ? 'pl' : 'en'"
+      (stateChange)="turnstileState.set($event)" />
+    }
+
+    <button class="button button--primary" type="submit"
+      [disabled]="isSubmitting() || (verificationRequired() && !turnstileState().ready)">
       {{
       (
       isSubmitting()
