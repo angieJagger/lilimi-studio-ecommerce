@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
 
 import pl.lilimi.PostgresTestConfiguration;
@@ -91,14 +92,42 @@ class LoginRateLimitFilterTest {
     verify(reservation, never()).release();
   }
 
-  @Test
-  void shouldFailClosedWhenStorageIsUnavailable() throws Exception {
+  @ParameterizedTest
+  @MethodSource("reservationFailures")
+  void shouldFailClosedWhenStorageIsUnavailable(
+    RuntimeException failure
+  ) throws Exception {
+
     when(limiter.reserveLogin(any(), any()))
-      .thenThrow(new DataAccessResourceFailureException("Test-only storage failure"));
-    mvc.perform(post("/api/auth/login").with(csrf()).param("email", "person@example.com"))
+      .thenThrow(failure);
+
+    mvc.perform(loginRequest())
       .andExpect(status().isServiceUnavailable())
       .andExpect(header().string("Retry-After", "60"))
+      .andExpect(header().string("Cache-Control", "no-store"))
       .andExpect(jsonPath("$.code").value("LOGIN_UNAVAILABLE"));
+
+    verifyNoInteractions(turnstile);
+  }
+
+  @ParameterizedTest
+  @MethodSource("reservationFailures")
+  void shouldFailClosedWhenVerifiedReservationFails(
+    RuntimeException failure
+  ) throws Exception {
+
+    exhaustAccountLimit(true);
+
+    when(limiter.reserveVerifiedLogin("missing@example.com"))
+      .thenThrow(failure);
+
+    mvc.perform(loginRequest().header("X-Turnstile-Token", "token"))
+      .andExpect(status().isServiceUnavailable())
+      .andExpect(header().string("Retry-After", "60"))
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(jsonPath("$.code").value("LOGIN_UNAVAILABLE"));
+
+    verify(turnstile).verify("token", "login");
   }
 
   @Test
@@ -258,6 +287,20 @@ class LoginRateLimitFilterTest {
       .with(csrf())
       .param("email", "missing@example.com")
       .param("password", "anything");
+  }
+
+  private static Stream<RuntimeException> reservationFailures() {
+    return Stream.of(
+      new DataAccessResourceFailureException(
+        "Test-only storage failure"
+      ),
+      new CannotCreateTransactionException(
+        "Test-only transaction creation failure"
+      ),
+      new TransactionSystemException(
+        "Test-only transaction failure"
+      )
+    );
   }
 
   private static Stream<RuntimeException> releaseFailures() {
