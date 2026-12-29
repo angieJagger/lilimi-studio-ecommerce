@@ -101,6 +101,7 @@ class ShopConfigurationTest {
       assertThat(properties.enabled()).isFalse();
       assertThat(properties.recoveryIntervalMinutes()).isEqualTo(15);
       assertThat(properties.recoveryBatchSize()).isEqualTo(50);
+      assertThat(properties.recipientLimitPerHour()).isEqualTo(3);
     });
   }
 
@@ -113,7 +114,9 @@ class ShopConfigurationTest {
     "lilimi.mail.from=invalid-email, from",
     "lilimi.mail.inquiry-confirmation.recovery-interval-minutes=0, recoveryIntervalMinutes",
     "lilimi.mail.inquiry-confirmation.recovery-batch-size=0, recoveryBatchSize",
-    "lilimi.mail.inquiry-confirmation.recovery-batch-size=501, recoveryBatchSize"
+    "lilimi.mail.inquiry-confirmation.recovery-batch-size=501, recoveryBatchSize",
+    "lilimi.mail.inquiry-confirmation.recipient-limit-per-hour=0, recipientLimitPerHour",
+    "lilimi.mail.inquiry-confirmation.recipient-limit-per-hour=-1, recipientLimitPerHour"
   })
   void shouldRejectInvalidConfiguration(
     String property,

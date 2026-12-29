@@ -14,7 +14,7 @@ public class CustomerMessages {
     this.messageSource = messageSource;
   }
 
-  public String languageCode(String language) {
+  public static String languageCode(String language) {
     return "pl".equals(language) ? "pl" : "en";
   }
 

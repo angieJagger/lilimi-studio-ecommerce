@@ -9,13 +9,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.http.HttpStatus;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.web.server.ResponseStatusException;
 
 import pl.lilimi.CustomerMessagesTestSupport;
+import pl.lilimi.auth.application.AccountMailSenderUnavailableException;
 import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.shared.mail.MailSenderProperties;
 import pl.lilimi.shop.PublicSiteProperties;
@@ -90,23 +90,39 @@ class AccountMailServiceTest {
 
   @Test
   void shouldReportUnavailableMailSender() {
-    assertThatThrownBy(() -> service.sendPasswordReset(EMAIL, TOKEN, "pl"))
-      .isInstanceOfSatisfying(ResponseStatusException.class, this::assertUnavailable);
+    assertThatThrownBy(() ->
+      service.sendPasswordReset(EMAIL, TOKEN, "pl")
+    ).isInstanceOf(AccountMailSenderUnavailableException.class);
   }
 
   @Test
-  void shouldReportDeliveryFailure() {
+  void shouldPropagateMailDeliveryFailure() {
     when(provider.getIfAvailable()).thenReturn(sender);
-    doThrow(new MailSendException("SMTP unavailable"))
+
+    var failure = new MailSendException("SMTP unavailable");
+
+    doThrow(failure)
       .when(sender).send(any(SimpleMailMessage.class));
 
-    assertThatThrownBy(() -> service.sendEmailVerification(EMAIL, TOKEN, "en"))
-      .isInstanceOfSatisfying(ResponseStatusException.class, this::assertUnavailable);
+    assertThatThrownBy(() ->
+      service.sendEmailVerification(EMAIL, TOKEN, "en")
+    ).isSameAs(failure);
   }
 
-  private void assertUnavailable(ResponseStatusException exception) {
-    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-    assertThat(exception.getReason()).isEqualTo("EMAIL_DELIVERY_UNAVAILABLE");
+  @Test
+  void shouldPropagateMailAuthenticationFailure() {
+    when(provider.getIfAvailable()).thenReturn(sender);
+
+    var failure = new MailAuthenticationException(
+      "SMTP authentication failed"
+    );
+
+    doThrow(failure)
+      .when(sender).send(any(SimpleMailMessage.class));
+
+    assertThatThrownBy(() ->
+      service.sendPasswordReset(EMAIL, TOKEN, "pl")
+    ).isSameAs(failure);
   }
 
   private void assertMessage(String language, String action, String subject, String expiry) {

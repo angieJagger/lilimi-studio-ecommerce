@@ -7,22 +7,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import pl.lilimi.auth.domain.PasswordResetToken;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface PasswordResetTokenRepository
   extends JpaRepository<PasswordResetToken, UUID> {
-
-  boolean existsByAccountIdAndCreatedAtAfter(
-    UUID accountId,
-    Instant after
-  );
-
-  long countByAccountIdAndCreatedAtAfter(
-    UUID accountId,
-    Instant after
-  );
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("""

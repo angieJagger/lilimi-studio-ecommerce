@@ -51,6 +51,68 @@ class PublicFormRateLimitFilterTest {
   }
 
   @Test
+  void shouldRejectPasswordResetWhenLimitIsExhausted() throws Exception {
+    when(limiter.reservePasswordReset("127.0.0.1"))
+      .thenReturn(120L);
+
+    mvc.perform(post("/api/auth/request-password-reset")
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}"))
+      .andExpect(status().isTooManyRequests())
+      .andExpect(header().string("Retry-After", "120"))
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(jsonPath("$.code").value("PUBLIC_FORM_RATE_LIMITED"));
+
+    verify(limiter).reservePasswordReset("127.0.0.1");
+  }
+
+  @Test
+  void shouldRateLimitPasswordResetBeforeCheckingCsrf() throws Exception {
+    when(limiter.reservePasswordReset("127.0.0.1"))
+      .thenReturn(90L);
+
+    mvc.perform(post("/api/auth/request-password-reset")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}"))
+      .andExpect(status().isTooManyRequests())
+      .andExpect(header().string("Retry-After", "90"));
+
+    verify(limiter).reservePasswordReset("127.0.0.1");
+  }
+
+  @Test
+  void shouldRejectPasswordResetWhenRateLimitStorageFails() throws Exception {
+    when(limiter.reservePasswordReset("127.0.0.1"))
+      .thenThrow(new DataAccessResourceFailureException(
+        "Test-only storage failure"
+      ));
+
+    mvc.perform(post("/api/auth/request-password-reset")
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}"))
+      .andExpect(status().isServiceUnavailable())
+      .andExpect(header().string("Retry-After", "60"))
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(jsonPath("$.code").value("PUBLIC_FORM_UNAVAILABLE"));
+  }
+
+  @Test
+  void shouldValidatePasswordResetWhenRequestIsAdmitted() throws Exception {
+    when(limiter.reservePasswordReset("127.0.0.1"))
+      .thenReturn(0L);
+
+    mvc.perform(post("/api/auth/request-password-reset")
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}"))
+      .andExpect(status().isBadRequest());
+
+    verify(limiter).reservePasswordReset("127.0.0.1");
+  }
+
+  @Test
   void shouldRejectRegistrationWhenLimitIsExhausted() throws Exception {
     when(limiter.reserveRegistration("127.0.0.1"))
       .thenReturn(600L);
@@ -174,5 +236,22 @@ class PublicFormRateLimitFilterTest {
       .andExpect(status().isOk());
 
     verifyNoInteractions(limiter);
+  }
+
+
+  @Test
+  void shouldRejectVerificationResendWhenLimitIsExhausted() throws Exception {
+    when(limiter.reserveVerificationResend("127.0.0.1"))
+      .thenReturn(120L);
+
+    mvc.perform(post("/api/auth/resend-verification")
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{}"))
+      .andExpect(status().isTooManyRequests())
+      .andExpect(header().string("Retry-After", "120"))
+      .andExpect(jsonPath("$.code").value("PUBLIC_FORM_RATE_LIMITED"));
+
+    verify(limiter).reserveVerificationResend("127.0.0.1");
   }
 }

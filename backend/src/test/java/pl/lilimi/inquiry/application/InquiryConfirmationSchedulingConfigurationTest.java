@@ -53,7 +53,7 @@ class InquiryConfirmationSchedulingConfigurationTest {
 
   @Test
   void shouldScheduleRecoveryWithConfiguredInterval() {
-    var properties = new InquiryConfirmationProperties(true, 20, 75);
+    var properties = new InquiryConfirmationProperties(true, 20, 75, 3);
 
     var recovery = configuration.inquiryConfirmationRecovery(
       listener,
@@ -78,7 +78,7 @@ class InquiryConfirmationSchedulingConfigurationTest {
 
   @Test
   void shouldTriggerRecoveryWhenScheduledTaskRuns() {
-    var properties = new InquiryConfirmationProperties(true, 10, 30);
+    var properties = new InquiryConfirmationProperties(true, 10, 30, 3);
 
     var recovery = configuration.inquiryConfirmationRecovery(
       listener,
@@ -105,7 +105,7 @@ class InquiryConfirmationSchedulingConfigurationTest {
 
   @Test
   void shouldPassConfiguredBatchSizeToListener() {
-    var properties = new InquiryConfirmationProperties(true, 10, 75);
+    var properties = new InquiryConfirmationProperties(true, 10, 75, 3);
 
     var configuredListener = configuration.inquiryConfirmationListener(
       processor,
