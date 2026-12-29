@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,10 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.lilimi.PostgresTestConfiguration;
 import pl.lilimi.inquiry.api.CreateInquiryRequest;
 import pl.lilimi.inquiry.application.InquiryConfirmationRequested;
+import pl.lilimi.inquiry.application.InquiryConfirmationRateLimiter;
 import pl.lilimi.inquiry.application.ProjectInquiryService;
 import pl.lilimi.inquiry.persistence.ProjectInquiryRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @SpringBootTest(properties = {
   "lilimi.mail.inquiry-confirmation.enabled=false"
@@ -33,6 +36,9 @@ class InquiryConfirmationDisabledIntegrationTest {
 
   @Autowired
   private JdbcTemplate jdbc;
+
+  @MockitoBean
+  private InquiryConfirmationRateLimiter confirmationRateLimiter;
 
   @Test
   void shouldSaveInquiryWithoutEnqueuingConfirmation(
@@ -61,5 +67,7 @@ class InquiryConfirmationDisabledIntegrationTest {
 
     assertThat(events.stream(InquiryConfirmationRequested.class))
       .isEmpty();
+
+    verifyNoInteractions(confirmationRateLimiter);
   }
 }
