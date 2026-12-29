@@ -10,9 +10,42 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class RequestRateLimiter {
+
+  public sealed interface Reservation
+    permits Accepted, Rejected {
+  }
+
+  public static final class Accepted implements Reservation {
+
+    private final Runnable releaseAction;
+    private final AtomicBoolean released = new AtomicBoolean();
+
+    private Accepted(Runnable releaseAction) {
+      this.releaseAction = releaseAction;
+    }
+
+    public void release() {
+      if (released.compareAndSet(false, true)) {
+        releaseAction.run();
+      }
+    }
+  }
+
+  public record Rejected(long retryAfterSeconds)
+    implements Reservation {
+
+    public Rejected {
+      if (retryAfterSeconds < 1) {
+        throw new IllegalArgumentException(
+          "Retry delay must be positive"
+        );
+      }
+    }
+  }
 
   private final RateLimitRepository repository;
   private final Clock clock;
@@ -44,6 +77,34 @@ public class RequestRateLimiter {
       limit,
       now,
       now.plus(window)
+    );
+  }
+
+  @Transactional
+  public Reservation reserveReleasable(
+    String scope,
+    String identifier,
+    int limit,
+    Duration window
+  ) {
+    validatePolicy(scope, limit, window);
+
+    var now = clock.instant();
+    var key = hash(scope, identifier);
+
+    var reservation = repository.reserveWithDetails(
+      key,
+      limit,
+      now,
+      now.plus(window)
+    );
+
+    if (!reservation.accepted()) {
+      return new Rejected(reservation.retryAfterSeconds());
+    }
+
+    return new Accepted(
+      () -> repository.release(key, reservation.windowExpiry())
     );
   }
 
