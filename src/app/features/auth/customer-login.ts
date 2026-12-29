@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -27,7 +27,9 @@ export class CustomerLogin {
   protected readonly isSubmitting = signal(false);
   protected readonly errorKey = signal<string | null>(null);
 
-  protected readonly verificationRequired = signal(false);
+  private readonly verificationEmail = signal<string | null>(null);
+
+  protected readonly verificationRequired = computed(() => this.verificationEmail() !== null);
   protected readonly turnstileState = signal<TurnstileState>({
     ready: false,
     token: null,
@@ -39,6 +41,18 @@ export class CustomerLogin {
   });
 
   constructor() {
+    this.loginForm.controls.email.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((email) => {
+        const verificationEmail = this.verificationEmail();
+
+        if (verificationEmail !== null && this.normalizeEmail(email) !== verificationEmail) {
+          this.clearVerification();
+          this.errorKey.set(null);
+          this.loginForm.controls.password.reset();
+        }
+      });
+
     this.session
       .refresh()
       .pipe(
@@ -86,7 +100,7 @@ export class CustomerLogin {
       )
       .subscribe({
         next: () => {
-          this.verificationRequired.set(false);
+          this.clearVerification();
           this.loginForm.controls.password.reset();
           this.redirectToMfaIfRequired();
         },
@@ -94,7 +108,7 @@ export class CustomerLogin {
           this.errorKey.set(this.loginError(error));
 
           if (this.isVerificationRequired(error)) {
-            this.verificationRequired.set(true);
+            this.verificationEmail.set(this.normalizeEmail(credentials.email));
           } else {
             this.loginForm.controls.password.reset();
           }
@@ -103,6 +117,18 @@ export class CustomerLogin {
           this.turnstile()?.reset();
         },
       });
+  }
+
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
+  }
+
+  private clearVerification(): void {
+    this.verificationEmail.set(null);
+    this.turnstileState.set({
+      ready: false,
+      token: null,
+    });
   }
 
   private isVerificationRequired(error: unknown): boolean {
