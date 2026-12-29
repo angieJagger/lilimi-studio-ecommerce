@@ -9,13 +9,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import pl.lilimi.PostgresTestConfiguration;
-import pl.lilimi.auth.application.PasswordResetMailService;
+import pl.lilimi.auth.application.AccountMailService;
 import pl.lilimi.auth.application.PasswordResetService;
 import pl.lilimi.auth.domain.PasswordResetToken;
 import pl.lilimi.auth.domain.UserAccount;
@@ -67,7 +66,7 @@ class PasswordResetTest {
   private PasswordEncoder passwordEncoder;
 
   @MockitoBean
-  private PasswordResetMailService mailService;
+  private AccountMailService mailService;
 
   private final JsonMapper mapper = JsonMapper.builder().build();
   private UUID accountId;
@@ -89,7 +88,7 @@ class PasswordResetTest {
     var oldSession = login(OLD_PASSWORD, 204);
     assertThat(oldSession).isNotNull();
 
-    mockMvc.perform(get("/api/auth/me").session(oldSession))
+    mockMvc.perform(get("/api/auth/me").cookie(oldSession))
       .andExpect(status().isOk());
 
     var token = requestToken();
@@ -103,9 +102,8 @@ class PasswordResetTest {
     assertThat(passwordEncoder.matches(OLD_PASSWORD, account.getPasswordHash()))
       .isFalse();
 
-    mockMvc.perform(get("/api/auth/me").session(oldSession))
+    mockMvc.perform(get("/api/auth/me").cookie(oldSession))
       .andExpect(status().isUnauthorized());
-    assertThat(oldSession.isInvalid()).isTrue();
 
     // Reset does not automatically sign the customer in.
     mockMvc.perform(get("/api/auth/me"))
@@ -114,7 +112,7 @@ class PasswordResetTest {
     login(OLD_PASSWORD, 401);
     var newSession = login(NEW_PASSWORD, 204);
     assertThat(newSession).isNotNull();
-    mockMvc.perform(get("/api/auth/me").session(newSession))
+    mockMvc.perform(get("/api/auth/me").cookie(newSession))
       .andExpect(status().isOk());
   }
 
@@ -125,6 +123,44 @@ class PasswordResetTest {
     reset(token, "Another-password-2026!", 400);
 
     assertPasswordUnchanged(NEW_PASSWORD, 1);
+  }
+
+  @Test
+  void shouldAllowPasswordResetAfterRequestLimitIsExhausted()
+    throws Exception {
+
+    var token = requestToken();
+    var csrf = csrfCookie();
+
+    for (int attempt = 1; attempt < 10; attempt++) {
+      mockMvc.perform(post("/api/auth/request-password-reset")
+          .cookie(csrf)
+          .header("X-XSRF-TOKEN", csrf.getValue())
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(mapper.writeValueAsString(Map.of(
+            "email", "missing-" + attempt + "@example.com",
+            "language", "pl"
+          ))))
+        .andExpect(status().isNoContent());
+    }
+
+    mockMvc.perform(post("/api/auth/request-password-reset")
+        .cookie(csrf)
+        .header("X-XSRF-TOKEN", csrf.getValue())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(mapper.writeValueAsString(Map.of(
+          "email", EMAIL,
+          "language", "pl"
+        ))))
+      .andExpect(status().isTooManyRequests());
+
+    reset(token, NEW_PASSWORD, 204);
+
+    var account = accounts.findById(accountId).orElseThrow();
+
+    assertThat(account.getCredentialsVersion()).isEqualTo(1);
+    assertThat(passwordEncoder.matches(NEW_PASSWORD, account.getPasswordHash()))
+      .isTrue();
   }
 
   @Test
@@ -222,7 +258,7 @@ class PasswordResetTest {
       .andExpect(status().isNoContent());
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(mailService).send(eq(EMAIL), captor.capture(), eq("pl"));
+    verify(mailService).sendPasswordReset(eq(EMAIL), captor.capture(), eq("pl"));
     assertThat(captor.getValue()).matches("[A-Za-z0-9_-]{43}");
     return captor.getValue();
   }
@@ -247,7 +283,7 @@ class PasswordResetTest {
     ));
   }
 
-  private MockHttpSession login(String password, int expectedStatus)
+  private Cookie login(String password, int expectedStatus)
     throws Exception {
 
     var csrf = csrfCookie();
@@ -260,7 +296,7 @@ class PasswordResetTest {
       .andExpect(status().is(expectedStatus))
       .andReturn();
 
-    return (MockHttpSession) result.getRequest().getSession(false);
+    return result.getResponse().getCookie("JSESSIONID");
   }
 
   private Cookie csrfCookie() throws Exception {

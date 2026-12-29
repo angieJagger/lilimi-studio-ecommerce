@@ -1,15 +1,15 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10-eclipse-temurin-25-noble AS build
 WORKDIR /app
 COPY pom.xml ./
 RUN mvn -B dependency:go-offline
 COPY src ./src
 RUN mvn -B -DskipTests package
 
-FROM eclipse-temurin:21-jre-jammy
+FROM eclipse-temurin:25-jre-noble
 RUN groupadd --system app && useradd --system --gid app app \
     && apt-get update \
-    && apt-get install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0 \
-    && apt-get install -y --no-install-recommends curl libssl3 \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN mkdir -p /app/var/media && chown app:app /app/var/media

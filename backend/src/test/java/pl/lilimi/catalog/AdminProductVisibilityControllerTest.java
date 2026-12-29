@@ -1,5 +1,7 @@
 package pl.lilimi.catalog;
 
+import static pl.lilimi.security.VerifiedAdminRequests.verifiedAdmin;
+
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +12,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
 import pl.lilimi.PostgresTestConfiguration;
+import pl.lilimi.DigitalPackageTestData;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -47,7 +51,7 @@ class AdminProductVisibilityControllerTest {
 
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", product.getId())
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(false, originalVersion))
@@ -78,6 +82,7 @@ class AdminProductVisibilityControllerTest {
       "pattern-001"
     );
     entityManager.clear();
+    DigitalPackageTestData.currentPackageId(jdbc, "pattern-001");
 
     var product = products.findById("pattern-001").orElseThrow();
     long originalVersion = product.getVersion();
@@ -86,7 +91,7 @@ class AdminProductVisibilityControllerTest {
 
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", product.getId())
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(true, originalVersion))
@@ -118,7 +123,7 @@ class AdminProductVisibilityControllerTest {
 
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", product.getId())
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(false, originalVersion + 1))
@@ -137,10 +142,35 @@ class AdminProductVisibilityControllerTest {
   }
 
   @Test
+  void shouldRejectPublishingAnIncompleteDigitalDraft() throws Exception {
+    var draft = Product.createDraft(
+      "incomplete-digital-draft",
+      "test-incomplete-draft",
+      ProductType.DIGITAL
+    );
+    entityManager.persist(draft);
+    entityManager.flush();
+
+    mockMvc.perform(
+        patch("/api/admin/products/{id}/visibility", draft.getId())
+          .with(verifiedAdmin("admin@example.com"))
+          .with(csrf())
+          .contentType(MediaType.APPLICATION_JSON)
+          .content(requestBody(true, draft.getVersion()))
+      )
+      .andExpect(status().isConflict())
+      .andExpect(jsonPath("$.code").value("DIGITAL_PRODUCT_NOT_READY"));
+
+    entityManager.clear();
+
+    assertThat(products.findById(draft.getId()).orElseThrow().isActive()).isFalse();
+  }
+
+  @Test
   void shouldReturnNotFoundForMissingProduct() throws Exception {
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", "missing-product")
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(false, 0))
@@ -185,7 +215,7 @@ class AdminProductVisibilityControllerTest {
 
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", product.getId())
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(false, product.getVersion()))
       )
@@ -200,7 +230,7 @@ class AdminProductVisibilityControllerTest {
 
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", product.getId())
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content("""
@@ -218,7 +248,7 @@ class AdminProductVisibilityControllerTest {
   void shouldRejectMissingVersion() throws Exception {
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", "pattern-001")
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content("""
@@ -236,7 +266,7 @@ class AdminProductVisibilityControllerTest {
   void shouldRejectNegativeVersion() throws Exception {
     mockMvc.perform(
         patch("/api/admin/products/{id}/visibility", "pattern-001")
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(false, -1))

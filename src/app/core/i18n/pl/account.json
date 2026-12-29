@@ -1,0 +1,240 @@
+{
+  "auth": {
+    "title": "Logowanie administratora",
+    "description": "Zaloguj się, aby zarządzać sklepem.",
+    "email": "Adres e-mail",
+    "password": "Hasło",
+    "login": "Zaloguj się",
+    "logout": "Wyloguj się",
+    "loggingOut": "Wylogowywanie…",
+    "loggingIn": "Logowanie…",
+    "loginSuccess": "Zalogowano do konta administratora.",
+    "errors": {
+      "emailRequired": "Podaj adres e-mail.",
+      "emailInvalid": "Podaj poprawny adres e-mail.",
+      "passwordRequired": "Podaj hasło.",
+      "invalidCredentials": "Nieprawidłowy adres e-mail lub hasło.",
+      "tooManyAttempts": "Zbyt wiele prób logowania. Odczekaj przed kolejną próbą.",
+      "loginUnavailable": "Nie udało się zalogować. Spróbuj ponownie.",
+      "adminRequired": "To konto nie ma uprawnień administratora.",
+      "sessionUnavailable": "Nie udało się sprawdzić sesji. Spróbuj odświeżyć stronę.",
+      "logoutUnavailable": "Nie udało się wylogować. Spróbuj ponownie."
+    },
+    "openOrders": "Przejdź do zamówień",
+    "openInquiries": "Przejdź do zapytań",
+    "openProducts": "Przejdź do produktów"
+  },
+  "customerRegister": {
+    "title": "Utwórz konto",
+    "description": "Zarejestruj konto klienta Lilimi Studio.",
+    "fields": {
+      "email": "Adres e-mail",
+      "password": "Hasło",
+      "confirmPassword": "Powtórz hasło"
+    },
+    "passwordHint": "Użyj co najmniej 12 znaków. Maksymalna długość to 72 bajty UTF-8; polskie litery i emoji mogą zajmować więcej niż jeden bajt.",
+    "submit": "Utwórz konto",
+    "submitting": "Tworzenie konta…",
+    "success": "Konto zostało utworzone. Sprawdź pocztę i potwierdź adres e-mail przed zalogowaniem. Jeśli wiadomości nie ma, sprawdź folder spam.",
+    "validation": {
+      "email": "Podaj poprawny adres e-mail, nie dłuższy niż 254 znaki.",
+      "password": "Hasło musi mieć co najmniej 12 znaków, zawierać znak inny niż spacja i mieścić się w limicie 72 bajtów UTF-8.",
+      "confirmPassword": "Powtórz hasło. Oba hasła muszą być identyczne."
+    },
+    "errors": {
+      "emailTaken": "Nie można utworzyć konta z tym adresem e-mail. Jeśli masz już konto, zaloguj się.",
+      "invalidData": "Sprawdź adres e-mail i wymagania dotyczące hasła.",
+      "session": "Nie udało się potwierdzić bezpieczeństwa żądania. Spróbuj ponownie.",
+      "tooManyRequests": "Zbyt wiele prób. Spróbuj ponownie później.",
+      "generic": "Nie udało się utworzyć konta. Spróbuj ponownie później."
+    },
+    "alreadyHaveAccount": "Masz już konto?",
+    "signIn": "Zaloguj się"
+  },
+  "customerLogin": {
+    "title": "Logowanie",
+    "loadingSession": "Sprawdzanie sesji…",
+    "signedIn": "Jesteś zalogowana lub zalogowany jako:",
+    "adminPanel": "Panel administratora",
+    "signOut": "Wyloguj się",
+    "signingOut": "Wylogowywanie…",
+    "fields": {
+      "email": "Adres e-mail",
+      "password": "Hasło"
+    },
+    "submit": "Zaloguj się",
+    "submitting": "Logowanie…",
+    "noAccount": "Nie masz jeszcze konta?",
+    "createAccount": "Utwórz konto",
+    "validation": {
+      "email": "Podaj poprawny adres e-mail, nie dłuższy niż 254 znaki.",
+      "password": "Podaj hasło."
+    },
+    "errors": {
+      "sessionUnavailable": "Nie udało się sprawdzić sesji. Odśwież stronę i spróbuj ponownie.",
+      "invalidCredentials": "Niepoprawny adres e-mail lub hasło.",
+      "tooManyAttempts": "Zbyt wiele prób logowania. Odczekaj przed kolejną próbą.",
+      "loginUnavailable": "Nie udało się zalogować. Spróbuj ponownie później.",
+      "logoutUnavailable": "Nie udało się wylogować. Spróbuj ponownie."
+    }
+  },
+  "emailVerification": {
+    "title": "Potwierdź adres e-mail",
+    "description": "Kliknij przycisk, aby potwierdzić adres e-mail swojego konta Lilimi Studio.",
+    "submit": "Potwierdź adres e-mail",
+    "submitting": "Potwierdzanie…",
+    "success": "Adres e-mail został potwierdzony. Możesz się teraz zalogować.",
+    "signIn": "Zaloguj się",
+    "backToAccount": "Wróć do mojego konta",
+    "errors": {
+      "invalidLink": "Link jest nieprawidłowy, wygasł lub został już wykorzystany.",
+      "failed": "Nie udało się potwierdzić adresu. Spróbuj ponownie."
+    }
+  },
+  "resendVerification": {
+    "title": "Wyślij ponownie link weryfikacyjny",
+    "description": "Podaj adres użyty podczas rejestracji. Wiadomości można wysyłać nie częściej niż raz na minutę, maksymalnie 5 razy w ciągu 24 godzin.",
+    "email": "Adres e-mail",
+    "invalidEmail": "Podaj poprawny adres e-mail.",
+    "submit": "Wyślij link",
+    "submitting": "Wysyłanie…",
+    "success": "Jeśli konto wymaga potwierdzenia i limit wysyłki nie został przekroczony, wyślemy wiadomość z linkiem. Sprawdź również folder spam.",
+    "error": "Nie udało się obsłużyć żądania. Spróbuj ponownie później.",
+    "backToLogin": "Wróć do logowania",
+    "link": "Nie otrzymano wiadomości potwierdzającej?"
+  },
+  "forgotPassword": {
+    "title": "Nie pamiętasz hasła?",
+    "description": "Podaj adres e-mail swojego konta klienta. Jeśli nowe konto nie zostało jeszcze potwierdzone, najpierw potwierdź adres e-mail.",
+    "email": "Adres e-mail",
+    "invalidEmail": "Podaj poprawny adres e-mail.",
+    "submit": "Wyślij link do zmiany hasła",
+    "submitting": "Wysyłanie…",
+    "success": "Jeśli dla tego adresu można zresetować hasło i limit wysyłki nie został przekroczony, wyślemy wiadomość z linkiem ważnym przez 30 minut. Sprawdź również folder spam.",
+    "error": "Nie udało się obsłużyć żądania. Spróbuj ponownie później.",
+    "backToLogin": "Wróć do logowania",
+    "link": "Nie pamiętam hasła"
+  },
+  "resetPassword": {
+    "title": "Ustaw nowe hasło",
+    "description": "Wpisz nowe hasło do swojego konta. Po zmianie wcześniejsze sesje zostaną unieważnione.",
+    "password": "Nowe hasło",
+    "confirmPassword": "Powtórz nowe hasło",
+    "invalidPassword": "Hasło musi mieć od 12 do 72 znaków, nie może składać się wyłącznie z białych znaków ani przekraczać 72 bajtów UTF-8.",
+    "passwordMismatch": "Wpisz takie samo hasło w obu polach.",
+    "submit": "Zmień hasło",
+    "submitting": "Zmienianie hasła…",
+    "success": "Hasło zostało zmienione. Zaloguj się nowym hasłem.",
+    "signIn": "Zaloguj się",
+    "requestNewLink": "Poproś o nowy link",
+    "errors": {
+      "invalidLink": "Link jest nieprawidłowy lub niekompletny. Poproś o nowy.",
+      "invalidRequest": "Nie można zmienić hasła. Sprawdź wymagania hasła; link mógł również wygasnąć lub zostać już wykorzystany.",
+      "failed": "Nie udało się zmienić hasła. Spróbuj ponownie lub poproś o nowy link."
+    }
+  },
+  "customerProfile": {
+    "title": "Moje dane",
+    "description": "Tutaj znajdziesz swoje dane kontaktowe i domyślny adres dostawy. Możesz je dodać, zmienić lub usunąć.",
+    "loading": "Pobieranie danych…",
+    "saved": "Dane zostały zapisane.",
+    "reload": "Pobierz aktualne dane i zastąp moje zmiany",
+    "retry": "Spróbuj ponownie",
+    "email": "E-mail konta",
+    "contact": "Dane kontaktowe",
+    "address": "Domyślny adres dostawy",
+    "saveAddress": "Zapisz adres dostawy",
+    "addressHint": "Adres jest opcjonalny. Odznaczenie tej opcji i zapisanie formularza usunie zapisany adres.",
+    "country": "Kraj: Polska",
+    "save": "Zapisz dane",
+    "saving": "Zapisywanie…",
+    "navigation": "Nawigacja konta",
+    "backToAccount": "Moje konto",
+    "fields": {
+      "firstName": "Imię",
+      "lastName": "Nazwisko",
+      "phone": "Telefon (opcjonalnie)",
+      "addressLine1": "Ulica, numer domu i mieszkania",
+      "addressLine2": "Dodatkowe informacje adresowe (opcjonalnie)",
+      "postalCode": "Kod pocztowy",
+      "city": "Miejscowość"
+    },
+    "errors": {
+      "sessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
+      "accessDenied": "Ten profil jest dostępny dla aktywnego konta klienta z wymaganą weryfikacją e-mail.",
+      "conflict": "Profil zmienił się w innej karcie. Twoje wpisy pozostały w formularzu. Pobranie aktualnych danych zastąpi je zapisanym profilem.",
+      "invalid": "Sprawdź długość pól i kompletność adresu. Imię z nazwiskiem mogą mieć łącznie 150 znaków ze spacją. Kod pocztowy musi mieć format 00-001.",
+      "loadFailed": "Nie udało się pobrać danych. Spróbuj ponownie.",
+      "saveFailed": "Nie udało się zapisać danych. Twoje wpisy pozostały w formularzu.",
+      "deleteFailed": "Nie udało się usunąć danych. Spróbuj ponownie."
+    },
+    "add": "Dodaj dane",
+    "edit": "Edytuj dane",
+    "cancel": "Anuluj",
+    "delete": "Usuń zapisane dane",
+    "emptyTitle": "Nie masz jeszcze zapisanych danych",
+    "emptyDescription": "Dodaj dane kontaktowe i adres, aby szybciej wypełniać formularz zamówienia.",
+    "noContact": "Nie zapisano danych kontaktowych.",
+    "noAddress": "Nie zapisano adresu dostawy.",
+    "deleteTitle": "Usunąć zapisane dane?",
+    "deleteDescription": "Usuniemy dane kontaktowe i adres z profilu. Twoje konto, e-mail logowania i dane wcześniejszych zamówień pozostaną.",
+    "confirmDelete": "Tak, usuń dane",
+    "deleting": "Usuwanie…",
+    "deleted": "Zapisane dane zostały usunięte."
+  },
+  "customerOrders": {
+    "title": "Moje zamówienia",
+    "intro": "Zamówienia złożone po zalogowaniu na Twoje konto.",
+    "backToAccount": "Wróć do mojego konta",
+    "loading": "Ładowanie zamówień…",
+    "signIn": "Zaloguj się",
+    "retry": "Spróbuj ponownie",
+    "empty": "Nie masz jeszcze zamówień złożonych z tego konta.",
+    "browseShop": "Przejdź do sklepu",
+    "orderNumber": "Zamówienie",
+    "date": "Data",
+    "status": "Status",
+    "total": "Łączna kwota",
+    "pagination": "Strony historii zamówień",
+    "previous": "Poprzednia",
+    "next": "Następna",
+    "page": "Strona {{current}} z {{total}}",
+    "statuses": {
+      "new": "Nowe",
+      "processing": "W realizacji",
+      "completed": "Zakończone",
+      "cancelled": "Anulowane"
+    },
+    "errors": {
+      "sessionExpired": "Sesja wygasła. Zaloguj się ponownie, aby zobaczyć zamówienia.",
+      "accessDenied": "Nie można wyświetlić historii zamówień dla tej sesji.",
+      "loadFailed": "Nie udało się pobrać zamówień. Spróbuj ponownie."
+    }
+  },
+  "customerOrderDetails": {
+    "title": "Szczegóły zamówienia",
+    "backToOrders": "Wróć do moich zamówień",
+    "loading": "Ładowanie zamówienia…",
+    "items": "Zamówione produkty",
+    "pattern": "Wzór haftu",
+    "fit": "Fason",
+    "size": "Rozmiar",
+    "color": "Kolor",
+    "embroidery": "Opcja haftu",
+    "quantity": "Liczba sztuk",
+    "unitPrice": "Cena za sztukę",
+    "lineTotal": "Razem za produkt",
+    "contact": "Dane kontaktowe",
+    "delivery": "Dostawa",
+    "digitalDelivery": "Produkty cyfrowe — pliki dostępne do pobrania po potwierdzeniu płatności.",
+    "paymentSummary": "Podsumowanie",
+    "subtotal": "Produkty",
+    "deliveryCost": "Koszt dostawy",
+    "errors": {
+      "notFound": "Nie znaleziono zamówienia na Twoim koncie.",
+      "sessionExpired": "Sesja wygasła. Zaloguj się ponownie, aby zobaczyć zamówienie.",
+      "accessDenied": "Nie można wyświetlić zamówienia dla tej sesji.",
+      "loadFailed": "Nie udało się pobrać zamówienia. Spróbuj ponownie."
+    }
+  }
+}

@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Objects;
 
 @Repository
 @Transactional(readOnly = true)
@@ -33,6 +34,25 @@ public class InquiryReadRepository {
       Map.of(
         "administratorId", administratorId,
         "inquiryId", inquiryId
+      )
+    );
+  }
+
+  public long countUnread(UUID administratorId) {
+    return Objects.requireNonNull(
+      jdbc.queryForObject(
+        """
+        SELECT COUNT(*)
+        FROM project_inquiries inquiry
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM admin_inquiry_reads receipt
+          WHERE receipt.inquiry_id = inquiry.id
+            AND receipt.administrator_id = :administratorId
+        )
+        """,
+        Map.of("administratorId", administratorId),
+        Long.class
       )
     );
   }

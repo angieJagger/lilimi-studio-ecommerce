@@ -14,6 +14,7 @@ import pl.lilimi.order.domain.OrderDelivery;
 import pl.lilimi.order.persistence.OrderRepository;
 import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.domain.PaymentAttemptStatus;
+import pl.lilimi.payment.domain.PaymentMethodLookupPolicy;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
 
 import java.time.Instant;
@@ -260,6 +261,97 @@ class PaymentAttemptRepositoryTest {
 
     assertThatThrownBy(() -> payments.saveAndFlush(second))
       .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void shouldRespectPaymentMethodLookupAttemptLimit() {
+    var order = createOrder();
+    var attempt = newAttempt(order.getId(), UUID.randomUUID());
+
+    attempt.attachCheckoutSession(
+      "cs_test_lookup_limit",
+      EXPIRES_AT
+    );
+
+    attempt.confirmPayment(
+      "cs_test_lookup_limit",
+      "pi_lookup_limit",
+      2900,
+      "PLN",
+      false,
+      PAID_AT
+    );
+
+    attempt.recordPaymentMethodLookupFailure(PAID_AT);
+    attempt.recordPaymentMethodLookupFailure(PAID_AT.plusSeconds(60));
+
+    var attemptId = payments.saveAndFlush(attempt).getId();
+
+    entityManager.clear();
+
+    assertThat(
+      payments.findUnfinishedPaymentMethodLookups(
+        PaymentAttemptStatus.SUCCEEDED,
+        3
+      )
+    )
+      .extracting(PaymentAttempt::getId)
+      .contains(attemptId);
+
+    assertThat(
+      payments.findUnfinishedPaymentMethodLookups(
+        PaymentAttemptStatus.SUCCEEDED,
+        2
+      )
+    )
+      .extracting(PaymentAttempt::getId)
+      .doesNotContain(attemptId);
+  }
+
+  @Test
+  void shouldRecoverOnlyRetryablePaymentMethodLookups() {
+    var temporaryFailure = confirmedAttempt("temporary");
+    var permanentFailure = confirmedAttempt("permanent");
+
+    temporaryFailure.recordPaymentMethodLookupFailure(PAID_AT);
+    permanentFailure.recordPermanentPaymentMethodLookupFailure();
+
+    payments.saveAllAndFlush(List.of(
+      temporaryFailure,
+      permanentFailure
+    ));
+
+    entityManager.clear();
+
+    var unfinished = payments.findUnfinishedPaymentMethodLookups(
+      PaymentAttemptStatus.SUCCEEDED,
+      PaymentMethodLookupPolicy.MAX_ATTEMPTS
+    );
+
+    assertThat(unfinished)
+      .extracting(PaymentAttempt::getId)
+      .contains(temporaryFailure.getId())
+      .doesNotContain(permanentFailure.getId());
+  }
+
+  private PaymentAttempt confirmedAttempt(String reference) {
+    var order = createOrder();
+    var attempt = newAttempt(order.getId(), UUID.randomUUID());
+
+    String sessionId = "cs_test_" + reference;
+
+    attempt.attachCheckoutSession(sessionId, EXPIRES_AT);
+
+    attempt.confirmPayment(
+      sessionId,
+      "pi_" + reference,
+      2900,
+      "PLN",
+      false,
+      PAID_AT
+    );
+
+    return attempt;
   }
 
   private Order createOrder() {

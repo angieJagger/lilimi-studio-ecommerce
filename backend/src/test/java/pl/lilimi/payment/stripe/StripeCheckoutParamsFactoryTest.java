@@ -8,6 +8,7 @@ import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
 import pl.lilimi.order.domain.OrderItem;
 import pl.lilimi.payment.domain.PaymentAttempt;
+import pl.lilimi.shop.PublicSiteProperties;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,7 +24,7 @@ class StripeCheckoutParamsFactoryTest {
 
   private final StripeCheckoutParamsFactory factory =
     new StripeCheckoutParamsFactory(
-      "http://localhost:4200/"
+      new PublicSiteProperties("http://localhost:4200/")
     );
 
   @Test

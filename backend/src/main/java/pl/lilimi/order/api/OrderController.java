@@ -44,6 +44,8 @@ public class OrderController {
   @PostMapping
   public ResponseEntity<CreateOrderResponse> createOrder(
     @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+    @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken,
+    @RequestHeader(name = "X-Expected-Total-In-Grosz", required = false) Long expectedTotal,
     @Valid @RequestBody CreateOrderRequest request,
     Authentication authentication,
     HttpServletRequest servletRequest
@@ -52,16 +54,22 @@ public class OrderController {
       authentication
     );
 
+    var guestSession = accountId == null ? servletRequest.getSession(true) : null;
+    var guestOwner = guestSession == null ? null : guestAccess.submissionOwner(guestSession);
+
     var order = submissionService.submitFromSource(
       idempotencyKey,
       request,
       accountId,
-      servletRequest.getRemoteAddr()
+      servletRequest.getRemoteAddr(),
+      guestOwner,
+      turnstileToken,
+      expectedTotal
     );
 
-    if (order.getCustomerAccountId() == null) {
+    if (guestSession != null) {
       guestAccess.grant(
-        servletRequest.getSession(true),
+        guestSession,
         order.getId()
       );
     }

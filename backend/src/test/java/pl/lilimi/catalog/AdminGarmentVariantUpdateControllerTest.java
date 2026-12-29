@@ -1,5 +1,7 @@
 package pl.lilimi.catalog;
 
+import static pl.lilimi.security.VerifiedAdminRequests.verifiedAdmin;
+
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,6 +42,21 @@ class AdminGarmentVariantUpdateControllerTest {
   private EntityManager entityManager;
 
   @Test
+  void shouldDeleteOnlyTheSelectedVariantWithoutOrderHistory() throws Exception {
+    var variant = firstVariant();
+    long countBefore = variants.count();
+
+    mockMvc.perform(delete("/api/admin/products/embroidered-002/variants/{id}", variant.getId())
+        .param("expectedVersion", Long.toString(variant.getVersion()))
+        .with(verifiedAdmin("admin@example.com")).with(csrf()))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.archived").value(false));
+
+    assertThat(variants.findById(variant.getId())).isEmpty();
+    assertThat(variants.count()).isEqualTo(countBefore - 1);
+  }
+
+  @Test
   void shouldSavePriceAndVisibilityAndIncreaseVersion()
     throws Exception {
     var variant = firstVariant();
@@ -50,10 +68,12 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/embroidered-002/variants/{id}",
           id
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
-          .content(requestBody(18900, false, originalVersion))
+          .content("""
+            {"priceInGrosz": 18900, "active": false, "expectedVersion": %d, "stockQuantity": 5}
+            """.formatted(originalVersion))
       )
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.id").value(id.toString()))
@@ -68,6 +88,7 @@ class AdminGarmentVariantUpdateControllerTest {
     var saved = variants.findById(id).orElseThrow();
 
     assertThat(saved.getPriceInGrosz()).isEqualTo(18900);
+    assertThat(saved.getStockQuantity()).isEqualTo(5);
     assertThat(saved.isActive()).isFalse();
     assertThat(saved.getVersion()).isEqualTo(originalVersion + 1);
   }
@@ -86,7 +107,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/embroidered-002/variants/{id}",
           id
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(
@@ -116,7 +137,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/embroidered-002/variants/{id}",
           UUID.randomUUID()
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(18900, true, 0))
@@ -133,7 +154,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/missing-product/variants/{id}",
           variant.getId()
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(
@@ -167,7 +188,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/embroidered-002/variants/{id}",
           id
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(body)
@@ -225,7 +246,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/embroidered-002/variants/{id}",
           variant.getId()
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(18900, false, variant.getVersion()))
       )
@@ -266,7 +287,7 @@ class AdminGarmentVariantUpdateControllerTest {
           "/api/admin/products/test-other-sweatshirt/variants/{id}",
           id
         )
-          .with(user("admin@example.com").roles("ADMIN"))
+          .with(verifiedAdmin("admin@example.com"))
           .with(csrf())
           .contentType(MediaType.APPLICATION_JSON)
           .content(requestBody(

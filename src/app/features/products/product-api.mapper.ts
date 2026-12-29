@@ -4,6 +4,7 @@ import type { Product } from './product.model';
 export function mapApiProductToProduct(response: ProductApiResponse): Product {
   const common = {
     id: response.id,
+    details: response.details,
     images: response.images ?? [],
     slug: response.slug,
     name: response.name,
@@ -23,6 +24,8 @@ export function mapApiProductToProduct(response: ProductApiResponse): Product {
   return {
     ...common,
     category: 'embroidered-products',
+    productType: response.productType,
+    ...(response.productType === 'physical' ? { variantAttributes: response.variantAttributes ?? [] } : {}),
     madeToOrder: response.madeToOrder,
     personalizationAvailable: response.personalizationAvailable,
   };

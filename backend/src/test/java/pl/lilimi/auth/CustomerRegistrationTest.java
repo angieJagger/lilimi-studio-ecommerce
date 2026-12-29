@@ -7,7 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpSession;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -23,7 +23,7 @@ import pl.lilimi.PostgresTestConfiguration;
 import pl.lilimi.auth.domain.UserAccount;
 import pl.lilimi.auth.domain.UserRole;
 import pl.lilimi.auth.persistence.UserAccountRepository;
-import pl.lilimi.auth.application.EmailVerificationMailService;
+import pl.lilimi.auth.application.AccountMailService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,7 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @SpringBootTest(properties = {
-  "spring.application.name=lilimi-customer-registration-test"
+  "spring.application.name=lilimi-customer-registration-test",
+  "lilimi.mail.account.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
@@ -53,6 +54,9 @@ class CustomerRegistrationTest {
   private MockMvc mockMvc;
 
   @Autowired
+  private JdbcTemplate jdbc;
+
+  @Autowired
   private UserAccountRepository accounts;
 
   @Autowired
@@ -60,7 +64,7 @@ class CustomerRegistrationTest {
   @Autowired
   private EmailVerificationTokenRepository verificationTokens;
   @MockitoBean
-  private EmailVerificationMailService mailService;
+  private AccountMailService mailService;
 
   @Test
   void shouldRegisterCustomerAndAllowLoginOnlyAfterEmailVerification()
@@ -90,7 +94,7 @@ class CustomerRegistrationTest {
 
     var tokenCaptor = ArgumentCaptor.forClass(String.class);
 
-    verify(mailService).send(
+    verify(mailService).sendEmailVerification(
       eq(EMAIL),
       tokenCaptor.capture(),
       eq("en")
@@ -136,18 +140,42 @@ class CustomerRegistrationTest {
       .andExpect(status().isNoContent())
       .andReturn();
 
-    var session = (MockHttpSession) login.getRequest().getSession(false);
+    var session = login.getResponse().getCookie("JSESSIONID");
     assertThat(session).isNotNull();
 
-    mockMvc.perform(get("/api/auth/me").session(session))
+    mockMvc.perform(get("/api/auth/me").cookie(session))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.email").value(EMAIL))
       .andExpect(jsonPath("$.roles[0]").value("CUSTOMER"))
       .andExpect(jsonPath("$.password").doesNotExist())
       .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
-    mockMvc.perform(get("/api/admin/products").session(session))
+    mockMvc.perform(get("/api/admin/products").cookie(session))
       .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void shouldPersistCompletedVerificationEmailAfterRegistration()
+    throws Exception {
+
+    registerAndCaptureToken();
+
+    var account = accounts.findByEmail(EMAIL).orElseThrow();
+
+    var statuses = jdbc.queryForList("""
+    SELECT status
+    FROM account_emails
+    WHERE account_id = ?
+      AND email_type = 'EMAIL_VERIFICATION'
+      AND language = 'en'
+      AND attempts = 1
+      AND sent_at IS NOT NULL
+      AND claim_token IS NULL
+      AND lease_until IS NULL
+      AND last_error_code IS NULL
+    """, String.class, account.getId());
+
+    assertThat(statuses).containsExactly("SENT");
   }
 
   @Test
@@ -302,7 +330,7 @@ class CustomerRegistrationTest {
 
     assertThat(verificationTokens.count()).isEqualTo(tokensBefore);
 
-    verify(mailService, times(1)).send(
+    verify(mailService, times(1)).sendEmailVerification(
       eq(EMAIL),
       org.mockito.ArgumentMatchers.anyString(),
       eq("en")
@@ -331,7 +359,7 @@ class CustomerRegistrationTest {
 
     assertThat(verificationTokens.count()).isEqualTo(tokensBefore);
 
-    verify(mailService, times(1)).send(
+    verify(mailService, times(1)).sendEmailVerification(
       eq(EMAIL),
       org.mockito.ArgumentMatchers.anyString(),
       eq("en")
@@ -364,7 +392,7 @@ class CustomerRegistrationTest {
       .andExpect(status().isCreated());
 
     var captor = ArgumentCaptor.forClass(String.class);
-    verify(mailService).send(eq(EMAIL), captor.capture(), eq("en"));
+    verify(mailService).sendEmailVerification(eq(EMAIL), captor.capture(), eq("en"));
 
     return captor.getValue();
   }

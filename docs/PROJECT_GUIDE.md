@@ -6,7 +6,7 @@ I am building Lilimi Studio for my own planned business. The studio offers UX/UI
 
 I develop both the Angular frontend and Spring Boot backend, including database migrations, integration tests, administrator tools, and deployment on AWS.
 
-Angular 22 · Java 21 · Spring Boot 4 · PostgreSQL 17
+Angular 22 · Java 25 · Spring Boot 4 · PostgreSQL 17
 
 [Project overview](../README.md) | [Features](#what-works-today) | [Engineering decisions](#engineering-decisions) | [Architecture](#architecture) | [Run locally](#run-locally) | [API](#api) | [Verification](#verification) | [Deployment](#deployment) | [Next milestones](#next-milestones)
 
@@ -258,7 +258,7 @@ flowchart LR
 | Area | Tools |
 | --- | --- |
 | Frontend | Angular 22, TypeScript, signals, Signal Forms, RxJS, SCSS, Transloco, Angular SSR |
-| Backend | Java 21, Spring Boot 4.1.1, Spring Security, Spring Data JPA, Hibernate, Maven |
+| Backend | Java 25, Spring Boot 4.1.2, Spring Security, Spring Data JPA, Hibernate, Maven |
 | Database | PostgreSQL 17, Flyway |
 | Tests | Vitest, Angular TestBed, JUnit, MockMvc, Testcontainers |
 | Deployment | AWS Lightsail, Docker Compose, Caddy, HTTPS |
@@ -302,7 +302,7 @@ backend/
 
 ## Run locally
 
-For development with separate frontend and backend processes, install **Node.js 24, npm, JDK 21, and Docker with Linux containers**. Use a current Node.js 24 patch release satisfying the Angular engine requirement (`^24.15.0` for the locked Angular build package). The root `package.json` records the npm version.
+For development with separate frontend and backend processes, install **Node.js 24, npm, JDK 25, and Docker with Linux containers**. Use a current Node.js 24 patch release satisfying the Angular engine requirement (`^24.15.0` for the locked Angular build package). The root `package.json` records the npm version.
 
 Alternatively, [run the complete stack through Docker Compose](#6-run-the-complete-stack-through-docker-compose); that variant requires Docker with Compose, without host Node.js or JDK installations. The two variants use separate database volumes.
 
@@ -334,7 +334,7 @@ The example local backend configuration already points to Mailpit and generates 
 
 ### 2. Start the backend
 
-From `backend`, confirm that Maven uses JDK 21. Check the first command before starting the application:
+From `backend`, confirm that Maven uses JDK 25. Check the first command before starting the application:
 
 ```powershell
 .\mvnw.cmd -version
@@ -483,6 +483,31 @@ To stop the complete stack while retaining its database volume:
 docker compose down
 ```
 
+### Optional: enable Cloudflare Turnstile locally
+
+Registration and project inquiries support Cloudflare Turnstile. Protection is disabled by default.
+
+For a manual local check, create a separate Managed widget in Cloudflare with `localhost` as its allowed hostname. Keep its keys separate from the deployed widget.
+
+Set the following values in the Git-ignored `backend/src/main/resources/application-local.properties`:
+
+```properties
+lilimi.security.turnstile.enabled=true
+lilimi.security.turnstile.site-key=YOUR_LOCAL_SITE_KEY
+lilimi.security.turnstile.secret-key=YOUR_LOCAL_SECRET_KEY
+lilimi.security.turnstile.allowed-hostnames=localhost
+```
+
+Restart the backend and open the frontend at `http://localhost:4200`.
+
+The widget runs automatically and becomes visible only when interaction is required. Submission remains blocked until verification succeeds. The frontend sends the token in the `X-Turnstile-Token` header; the backend validates it through Cloudflare and checks the hostname and expected action.
+
+Failed submissions reset verification so the next attempt can obtain a fresh token. Turnstile complements CSRF protection and request rate limits.
+
+Cloudflare's standard dummy keys do not return an action, so they cannot complete this application's strict action validation. Automated tests use mocked responses and do not contact Cloudflare.
+
+Docker deployments use `TURNSTILE_ENABLED`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` and `TURNSTILE_ALLOWED_HOSTNAMES`. Store real values outside version control. Configure the deployed widget for `lilimistudio.com`, independently of the local widget.
+
 ## API
 
 | Method | Endpoint | Purpose |
@@ -622,6 +647,8 @@ Translations, price, image metadata and removals commit in one database transact
 
 Uploads support JPEG, PNG and WebP, with a 10 MiB limit per file, a maximum dimension of 8000 pixels and at most 20 million pixels. The validator detects the actual format and decodes the image; it does not trust the browser MIME type. The multipart request limit is 105 MiB to accommodate ten files plus metadata. `MEDIA_STORAGE_DIRECTORY` configures the local filesystem storage root (default `./var/media`, relative to the backend working directory); uploaded media is excluded from Git. Administrator previews require an authenticated administrator and use `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
+The Polish and English homepages use Angular's `RenderMode.Server` because featured products come from the live catalogue API. Rendering each request lets Angular use the backend available at runtime. Prerendering during the frontend image build captured a catalogue error because the backend was unavailable.
+
 Public product responses include an `images` array with the primary image first, localized alternative text, dimensions and the product version. Catalog images are loaded in a batch, rather than one database query per product. The home page, catalog and related-product cards show only the primary image. Product details show the full gallery with selectable thumbnail buttons. Browser-facing image URLs use `PUBLIC_MEDIA_BASE_URL` (default `/api`), independently of the backend origin used for SSR requests. Their version query changes after product edits; ETags and mandatory cache revalidation prevent stale images and ensure hidden or unavailable products return `404`, including on conditional requests. Missing images retain a placeholder. The public endpoint does not expose storage keys or filesystem paths.
 
 The deployed application persists product images and private digital packages in the media volume. Backup and recovery procedures must include both the database and media files. Existing administrator image endpoints remain available, but the editor uses the unified save endpoint.
@@ -686,3 +713,86 @@ Recovery procedures are documented in [deploy/RECOVERY.md](../deploy/RECOVERY.md
 - Update remaining demo copy, visual assets, and portfolio work.
 
 The application demonstrates customer, shop and administrator workflows, including deployed Stripe sandbox payments and email-based digital downloads. Real payments and automated physical fulfilment remain outside the current implementation.
+
+
+## Purchase confirmation PDF
+
+Each verified successful Stripe payment for an active order enqueues one
+`purchase_documents` row in the same transaction as the payment update.
+The order ID is unique, so repeated or distinct successful webhook events for
+the same order do not create additional documents. This includes physical,
+digital and mixed orders. A payment received after cancellation follows the
+existing payment-review flow and does not enqueue a purchase document.
+
+The PDF worker reads saved order item names, variants, quantities and prices,
+contact and delivery details, and the recorded payment date. It renders a Polish
+or English PDF using the embedded OFL-licensed Noto Sans font. Current Sandbox
+payments carry a visible test-mode label. Seller details and language-specific
+footer text are configuration fields for the store owner to finish.
+
+### Enable locally with Mailpit
+
+In the ignored `backend/src/main/resources/application-local.properties`, add
+the following settings and restart the backend with the local profile.
+Use the Mailpit SMTP configuration in `application-local.properties.example`.
+
+```properties
+lilimi.mail.purchase-document.enabled=true
+lilimi.purchase-document.seller-details=Lilimi Studio
+lilimi.purchase-document.footer-pl=
+lilimi.purchase-document.footer-en=
+```
+
+Seller details support multiple lines using the properties-file `\n` escape.
+The default seller text is `Lilimi Studio`. Footer fields default to empty.
+The worker is disabled unless explicitly enabled. Payment events still create
+queue entries while it is disabled, so enabling it processes pending entries.
+Existing payments recorded before this migration are not automatically backfilled.
+
+Complete a Sandbox purchase through the normal checkout and configured signed
+webhook, then open Mailpit at `http://localhost:8025`. In addition to the existing
+order-received message, expect a purchase confirmation with a PDF attachment.
+Digital orders also keep their existing download email. Verify both Polish and
+English orders and one physical or mixed order, including delivery costs.
+
+For deployment, pass the same Spring properties to the server backend through
+its protected configuration. The environment-variable switch is
+`LILIMI_MAIL_PURCHASEDOCUMENT_ENABLED=true`. Do not assume that adding a value
+to a Compose `.env` file makes it available inside the backend container.
+
+### Retries and retained document
+
+The first successful render stores the PDF bytes, recipient, subject and message
+in `purchase_documents`. These stored values are reused on retries. Configuration
+changes after rendering therefore do not alter that document. The worker locks
+one due row with `FOR UPDATE SKIP LOCKED`, preventing simultaneous sends by two
+workers. It sends at most five attempts, with delays of 1, 5, 15 and 60 minutes.
+Rendering and SMTP failures are recorded with non-sensitive error codes. SMTP
+failure does not change the confirmed payment.
+
+SMTP delivery and the database commit are separate operations. If SMTP accepts
+a message and the application loses the transaction before committing `sent`,
+the next attempt can deliver the same document again.
+
+Inspect delivery state without reading customer content:
+
+```sql
+SELECT order_id, status, attempts, next_attempt_at, sent_at, last_error_code
+FROM purchase_documents
+ORDER BY created_at DESC;
+```
+
+After resolving a failure, an operator can retry a specific failed entry using
+its verified order ID. Existing PDF bytes are preserved.
+
+```sql
+UPDATE purchase_documents
+SET status = 'pending', attempts = 0, next_attempt_at = CURRENT_TIMESTAMP,
+    sent_at = NULL, last_error_code = NULL
+WHERE order_id = '<verified-order-uuid>' AND status = 'failed';
+```
+
+The document contains customer data and is stored in PostgreSQL, included in
+database backups and removed by the order's delete cascade. It is delivered as
+an email attachment without a public file URL. The current renderer preserves
+Polish characters and replaces glyphs unsupported by the bundled font with `?`.

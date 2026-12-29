@@ -1,0 +1,72 @@
+// Scene 2: the flight through the network (particles on the canvas, drawn by HeroNetwork).
+:host {
+  display: contents;
+}
+
+.sc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+// ---------- 2. flight through the network ----------
+.s2 {
+  background: radial-gradient(
+    62% 64% at 50.5% 49%,
+    #36125d,
+    #29073f 34%,
+    #1c0230 62%,
+    #0d0118 84%,
+    #050008
+  );
+}
+
+.s2-tw {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: translate(0.78cqw, -0.86cqw);
+}
+
+.s2-t,
+.s2-g,
+.gh,
+.gh > div {
+  display: grid;
+  grid-area: 1 / 1;
+  text-align: center;
+  color: #ece6f6;
+  text-shadow:
+    0 0.05cqw #c3bad6,
+    0 0.1cqw #8f86ad,
+    0 0.2cqw 0.6cqw #00000073;
+}
+
+.l1 {
+  font-weight: 300;
+  font-size: 3.15cqw;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  margin-bottom: 0.59cqw;
+}
+
+.l2 {
+  font-weight: 700;
+  font-size: 4.52cqw;
+  line-height: 1;
+}
+
+.s2-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 55% at 54% 55%, #fff, #e6dcff 40%, #9a78e8 80%, #5a28c800);
+}

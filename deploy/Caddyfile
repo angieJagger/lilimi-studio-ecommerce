@@ -1,11 +1,30 @@
+(security_headers) {
+	header @https >Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-X-Powered-By
+	}
+}
+
 {$SITE_ADDRESS: :80} {
 	encode gzip zstd
-  header {
-    X-Content-Type-Options "nosniff"
-    X-Frame-Options "DENY"
-    Referrer-Policy "strict-origin-when-cross-origin"
-    -X-Powered-By
-  }
+
+	@https protocol https
+	import security_headers
+
+	@inquiryUpload {
+		method POST
+		path /api/project-inquiries
+	}
+
+	request_body @inquiryUpload {
+		max_size 53477376
+	}
+
 	@api path /api /api/*
 	handle @api {
 		reverse_proxy backend:8080 {
@@ -14,5 +33,25 @@
 	}
 	handle {
 		reverse_proxy frontend:4000
+	}
+
+	# handle_errors runs only for errors raised by Caddy itself: here, when reverse_proxy
+	# cannot reach the frontend (502), times out (504) or has no healthy upstream (503),
+	# e.g. during a deploy. Error responses sent by a running service (e.g. a 500 page
+	# from the frontend, a 404 from the API) are passed through unchanged.
+	# API calls keep the plain error status, without the HTML page.
+	handle_errors 502 503 504 {
+		@page not path /api /api/*
+		handle @page {
+			import security_headers
+			root * /srv/errors
+			rewrite * /503.html
+			header Cache-Control "no-store"
+			header Retry-After "120"
+			header Content-Security-Policy "default-src 'none'; script-src 'sha256-LtBy41BtEOiqmJHu+sIvlDvzpym9DrUVZoeO32mRfiA='; style-src 'sha256-nYqAUgmfF7XmATg/rrcluFEJRsQeFpN+r7gxT4/khLA='; style-src-attr 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+			file_server {
+				status 503
+			}
+		}
 	}
 }

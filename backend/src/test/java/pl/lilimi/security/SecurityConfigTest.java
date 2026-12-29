@@ -1,5 +1,7 @@
 package pl.lilimi.security;
 
+import static pl.lilimi.security.VerifiedAdminRequests.verifiedAdmin;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +35,15 @@ class SecurityConfigTest {
   private MockMvc mockMvc;
 
   @Test
+  void shouldExposePublicShopModeWithoutLogin() throws Exception {
+    mockMvc.perform(get("/api/shop/configuration"))
+      .andExpect(status().isOk())
+      .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+        .header().string("Cache-Control", "no-store"))
+      .andExpect(content().json("{\"demo\":true}"));
+  }
+
+  @Test
   void shouldAllowPublicCatalogWithoutLogin() throws Exception {
     mockMvc.perform(get("/api/products"))
       .andExpect(status().isOk());
@@ -54,7 +65,7 @@ class SecurityConfigTest {
   @Test
   void shouldAllowAdministrator() throws Exception {
     mockMvc.perform(get("/api/admin/security-check")
-        .with(user("admin").roles("ADMIN")))
+        .with(verifiedAdmin("admin")))
       .andExpect(status().isOk())
       .andExpect(content().string("ok"));
   }
@@ -70,10 +81,13 @@ class SecurityConfigTest {
 
   @Test
   void shouldIssueCsrfCookieWithoutLogin() throws Exception {
-    mockMvc.perform(get("/api/auth/csrf"))
+    mockMvc.perform(get("/api/auth/csrf").secure(true))
       .andExpect(status().isNoContent())
       .andExpect(cookie().exists("XSRF-TOKEN"))
-      .andExpect(cookie().httpOnly("XSRF-TOKEN", false));
+      .andExpect(cookie().httpOnly("XSRF-TOKEN", false))
+      .andExpect(cookie().secure("XSRF-TOKEN", true))
+      .andExpect(cookie().path("XSRF-TOKEN", "/"))
+      .andExpect(cookie().sameSite("XSRF-TOKEN", "Lax"));
   }
 
   @Test
@@ -111,6 +125,13 @@ class SecurityConfigTest {
         .header("Idempotency-Key", UUID.randomUUID().toString())
         .contentType(MediaType.APPLICATION_JSON)
         .content("{}"))
+      .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void shouldRejectAdministratorWithoutMfa() throws Exception {
+    mockMvc.perform(get("/api/admin/security-check")
+        .with(user("admin").roles("ADMIN")))
       .andExpect(status().isForbidden());
   }
 

@@ -1,11 +1,12 @@
 import { DOCUMENT, ViewportScroller } from '@angular/common';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, isDevMode, inject, provideAppInitializer } from '@angular/core';
-import { provideRouter, withInMemoryScrolling } from '@angular/router';
+import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { provideClientHydration } from '@angular/platform-browser';
 import { provideTransloco } from '@jsverse/transloco';
 import { TranslationLoader } from './core/i18n/translation-loader';
 import { provideHttpClient } from '@angular/common/http';
+import { AppTitleStrategy } from './core/seo/app-title-strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -26,6 +27,7 @@ export const appConfig: ApplicationConfig = {
         scrollPositionRestoration: 'enabled',
       }),
     ),
+    { provide: TitleStrategy, useClass: AppTitleStrategy },
     provideClientHydration(),
     provideTransloco({
       config: {

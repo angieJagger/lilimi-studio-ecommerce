@@ -5,7 +5,7 @@
 
 .variants__table {
   overflow-x: auto;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 0.75rem;
 }
 
@@ -19,7 +19,7 @@ th,
 td {
   padding: 0.875rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-soft);
 }
 
 tbody tr:last-child td {
@@ -48,7 +48,7 @@ button:disabled {
 
 button:focus-visible,
 .variants__table:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 3px;
 }
 
@@ -59,7 +59,7 @@ button:focus-visible,
 fieldset {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 0.75rem;
 }
 
@@ -131,6 +131,10 @@ fieldset {
   border-bottom: 0;
 }
 
+.variants__stock-empty {
+  color: var(--status-error);
+}
+
 .variants__matrix-cell {
   display: flex;
   flex-direction: column;
@@ -145,6 +149,10 @@ fieldset {
   background: rgb(249 246 255 / 30%);
   color: var(--text-primary);
   font: inherit;
+}
+
+.variants__matrix-cell--readonly:disabled {
+  opacity: 1;
 }
 
 .variants__matrix-cell > span:first-child {

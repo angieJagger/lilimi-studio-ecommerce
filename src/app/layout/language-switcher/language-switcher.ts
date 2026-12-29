@@ -52,11 +52,11 @@ import { TranslocoService } from '@jsverse/transloco';
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 8px 24px;
-      border-top: 1px solid var(--border-brand-soft);
+      border-top: 1px solid var(--border-soft);
       padding-top: 16px;
     }
-    .alternative-language { color: var(--logo-dark); text-underline-offset: 4px; font-weight: 600; }
-    a:hover { color: var(--logo-dark); }
+    .alternative-language { color: var(--text-primary); text-underline-offset: 4px; font-weight: 600; }
+    a:hover { color: var(--text-primary); }
     a:focus-visible { outline: 2px solid var(--border-brand); outline-offset: 2px; }
   `,
 })

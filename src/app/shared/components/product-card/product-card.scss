@@ -70,6 +70,38 @@
   text-transform: uppercase;
 }
 
+.product-card__type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.product-card__type-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--brand-primary);
+}
+
+.product-card__formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-card__format {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgb(98 68 120 / 12%);
+  color: var(--violet-800);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .product-card__name {
   margin: 0;
   font-size: 1.25rem;

@@ -9,9 +9,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.ResponseEntity;
 
 import pl.lilimi.order.application.InvalidOrderDeliveryException;
+import pl.lilimi.order.application.OrderPriceChangedException;
 import pl.lilimi.order.application.OrderProductUnavailableException;
 import pl.lilimi.order.application.OrderSubmissionConflictException;
+import pl.lilimi.order.application.OrderStockLimitException;
 import pl.lilimi.order.application.OrderRateLimitExceededException;
+import pl.lilimi.security.turnstile.TurnstileRejectedException;
+import pl.lilimi.security.turnstile.TurnstileUnavailableException;
 
 @RestControllerAdvice(assignableTypes = OrderController.class)
 public class OrderExceptionHandler {
@@ -29,6 +33,22 @@ public class OrderExceptionHandler {
 
     problem.setProperty("productId", exception.getProductId());
 
+    return problem;
+  }
+
+  @ExceptionHandler(OrderStockLimitException.class)
+  public ProblemDetail handleStockLimit(OrderStockLimitException exception) {
+    var problem = problem(
+      HttpStatus.CONFLICT,
+      "Requested quantity exceeds available stock",
+      "Reduce the quantity and try again.",
+      "ORDER_STOCK_LIMIT"
+    );
+    problem.setProperty("productId", exception.getProductId());
+    problem.setProperty("maxQuantity", exception.getMaxQuantity());
+    if (exception.getVariantId() != null) {
+      problem.setProperty("variantId", exception.getVariantId());
+    }
     return problem;
   }
 
@@ -80,6 +100,18 @@ public class OrderExceptionHandler {
     );
   }
 
+  @ExceptionHandler(OrderPriceChangedException.class)
+  public ProblemDetail handlePriceChange(OrderPriceChangedException exception) {
+    var problem = problem(
+      HttpStatus.CONFLICT,
+      "Order total changed",
+      "Review the updated total before submitting the order again.",
+      "ORDER_PRICE_CHANGED"
+    );
+    problem.setProperty("totalInGrosz", exception.getTotalInGrosz());
+    return problem;
+  }
+
   @ExceptionHandler(OrderSubmissionConflictException.class)
   public ProblemDetail handleSubmissionConflict(
     OrderSubmissionConflictException exception
@@ -112,6 +144,33 @@ public class OrderExceptionHandler {
       .header("Cache-Control", "no-store")
       .body(body);
   }
+
+  @ExceptionHandler(TurnstileRejectedException.class)
+  public ProblemDetail handleTurnstileRejected() {
+    return problem(
+      HttpStatus.FORBIDDEN,
+      "Verification rejected",
+      "Verify again before submitting the order.",
+      "TURNSTILE_REJECTED"
+    );
+  }
+
+  @ExceptionHandler(TurnstileUnavailableException.class)
+  public ResponseEntity<ProblemDetail> handleTurnstileUnavailable() {
+    var body = problem(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      "Verification unavailable",
+      "Try submitting the order again later.",
+      "TURNSTILE_UNAVAILABLE"
+    );
+
+    return ResponseEntity
+      .status(HttpStatus.SERVICE_UNAVAILABLE)
+      .header("Retry-After", "30")
+      .header("Cache-Control", "no-store")
+      .body(body);
+  }
+
   private ProblemDetail problem(
     HttpStatus status,
     String title,

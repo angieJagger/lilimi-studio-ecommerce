@@ -21,4 +21,17 @@ describe('About', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should show the founder photo with highlights and the three project principles', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const photo = element.querySelector<HTMLImageElement>('.about__image');
+    expect(photo?.getAttribute('src')).toBe('/images/about/lilimi-founder.webp');
+    expect(photo?.getAttribute('alt')).toBeTruthy();
+    const highlights = Array.from(element.querySelectorAll('.about__highlight'), (item) =>
+      item.textContent?.trim(),
+    );
+    expect(highlights).toEqual(['Kod', 'Projektowanie', 'Design']);
+    expect(element.querySelectorAll('.about__values li')).toHaveLength(3);
+    expect(element.textContent).not.toContain('about.');
+  });
 });

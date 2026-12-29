@@ -10,9 +10,13 @@
           {{ 'checkout.order.successTitle' | transloco }}
         </h2>
 
+        @if (order.paymentsEnabled) {
         <p>
-          <output>{{ 'checkoutPayment.orderCreated' | transloco }}</output>
+          <output>
+            {{ (paymentStatusKey() ?? 'checkoutPayment.orderCreated') | transloco }}
+          </output>
         </p>
+        }
 
         <p>
           <strong>{{ 'checkout.order.reference' | transloco }}:</strong>
@@ -36,16 +40,8 @@
           </div>
         </dl>
 
-        @if (order.paymentsEnabled) {
-          <p>{{ 'checkoutPayment.sandboxNotice' | transloco }}</p>
-        }
-
         @if (paymentErrorKey(); as errorKey) {
           <p role="alert">{{ errorKey | transloco }}</p>
-        }
-
-        @if (paymentStatusKey(); as statusKey) {
-          <output>{{ statusKey | transloco }}</output>
         }
 
         <div class="checkout__actions">
@@ -77,6 +73,23 @@
       <p>{{ 'checkout.loading' | transloco }}</p>
     } @else if (cart.itemCount() === 0) {
       <p>{{ 'cart.emptyTitle' | transloco }}</p>
+
+      @if (isGuestCheckout()) {
+        @if (recovery.orderId()) {
+          <button
+            type="button"
+            class="button button--primary"
+            [disabled]="restoring()"
+            [attr.aria-busy]="restoring()"
+            (click)="restoreGuestPayment()"
+          >
+            {{ 'checkoutPayment.restore' | transloco }}
+          </button>
+        }
+        @if (recoveryError(); as errorKey) {
+          <p role="alert">{{ errorKey | transloco }}</p>
+        }
+      }
 
       <a class="button button--primary" [routerLink]="['/', language(), 'products']">
         {{ 'cart.browseProducts' | transloco }}
@@ -282,6 +295,16 @@
               </li>
             }
 
+            @for (line of cart.physicalLines(); track line.key) {
+              <li class="checkout__review-item">
+                <h4>{{ line.product?.name[language()] ?? line.item.productId }}</h4>
+                @for (option of line.options; track option[0]) {
+                  <p>{{ option[0] }} · {{ option[1] }}</p>
+                }
+                <p>{{ line.item.quantity }} × {{ formatPrice(line.unitPriceInGrosz) }}</p>
+              </li>
+            }
+
             @for (line of cart.sweatshirtLines(); track line.key) {
               <li class="checkout__review-item">
                 <h4>
@@ -372,6 +395,10 @@
             </div>
           </dl>
 
+          @if (orderErrorKey(); as errorKey) {
+            <p role="alert">{{ errorKey | transloco }}</p>
+          }
+
           @if (checkoutStep() === 'details') {
             <button class="button button--primary" type="submit" form="checkout-form">
               {{ 'checkout.review.continue' | transloco }}
@@ -379,16 +406,18 @@
           }
 
           @if (checkoutStep() === 'review') {
-            <p>{{ 'checkout.order.demoNotice' | transloco }}</p>
+            @if (orderStockLimit(); as limit) {
+              <p role="alert">{{ limit.productName }} — {{ (limit.max === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit') | transloco: { max: limit.max } }}</p>
+            }
 
-            @if (orderErrorKey(); as errorKey) {
-              <p role="alert">{{ errorKey | transloco }}</p>
+            @if (isGuestCheckout()) {
+            <app-turnstile-widget action="checkout" [language]="language()" (stateChange)="turnstileState.set($event)" />
             }
 
             <button
               class="button button--primary"
               type="button"
-              [disabled]="isSubmitting() || !canContinue()"
+              [disabled]="isSubmitting() || !canContinue() || !canSubmitOrder()"
               [attr.aria-busy]="isSubmitting()"
               (click)="submitOrder()"
             >

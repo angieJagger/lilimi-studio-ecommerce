@@ -4,13 +4,25 @@
     <h1 id="services-title" class="heading-1">{{ 'studioServices.pageTitle' | transloco }}</h1>
     <p>{{ 'studioServices.intro' | transloco }}</p>
   </header>
-  @for (item of primaryServices; track item.id; let index = $index) {
+  @for (item of primaryServices; track item.id) {
     <article class="service-row" [id]="'service-' + item.id" [attr.aria-labelledby]="'service-title-' + item.id">
       <div class="service-row__copy">
-        <span class="studio-eyebrow" aria-hidden="true">0{{ index + 1 }}</span>
-        <h2 class="heading-2" [id]="'service-title-' + item.id">
-          {{ 'studioServices.items.' + item.id + '.title' | transloco }}
-        </h2>
+        <div class="service-row__head">
+          <img
+            class="service-row__icon"
+            [src]="'/images/services-page/' + item.id + '.webp'"
+            width="116"
+            height="116"
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="service-row__title">
+            <h2 class="heading-2" [id]="'service-title-' + item.id">
+              {{ 'studioServices.items.' + item.id + '.title' | transloco }}
+            </h2>
+          </div>
+        </div>
         <p>{{ 'studioServices.items.' + item.id + '.description' | transloco }}</p>
         <p>
           <strong>{{ 'studioServices.goodFor' | transloco }}</strong>

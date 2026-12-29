@@ -7,7 +7,10 @@ import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
 import pl.lilimi.order.domain.OrderItem;
+import pl.lilimi.CustomerMessagesTestSupport;
+import pl.lilimi.shop.ShopProperties;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,7 +20,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OrderConfirmationMessageFactoryTest {
 
   private final OrderConfirmationMessageFactory factory =
-    new OrderConfirmationMessageFactory();
+    new OrderConfirmationMessageFactory(
+      CustomerMessagesTestSupport.createMessages(),
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@example.com",
+        true
+      )
+    );
 
   @Test
   void shouldCreatePolishDigitalOrderConfirmation() {
@@ -52,7 +62,7 @@ class OrderConfirmationMessageFactoryTest {
       .contains("Liczba sztuk: 1")
       .contains("29,00")
       .contains("wyłącznie produkty cyfrowe")
-      .contains("Nie pobrano płatności")
+      .doesNotContain("Stripe Sandbox")
       .doesNotContain("DOSTAWA KURIEREM");
   }
 
@@ -86,7 +96,7 @@ class OrderConfirmationMessageFactoryTest {
       .contains("Quantity: 1")
       .contains("29.00")
       .contains("only digital products")
-      .contains("No payment has been collected")
+      .doesNotContain("Stripe Sandbox")
       .doesNotContain("DOSTAWA KURIEREM");
   }
 
@@ -206,6 +216,44 @@ class OrderConfirmationMessageFactoryTest {
     )
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessage("Order items must not be empty");
+  }
+
+  @Test
+  void shouldUseConfiguredSellerEmailInPurchaseDocument() {
+    var order = savedOrder(
+      "pl",
+      OrderDelivery.digital(),
+      2900,
+      0
+    );
+
+    var createdAt = Instant.parse("2026-12-01T10:00:00Z");
+    ReflectionTestUtils.setField(order, "createdAt", createdAt);
+
+    var item = OrderItem.digital(
+      order,
+      1,
+      "pattern-001",
+      "Leśny smok",
+      UUID.randomUUID(),
+      2900
+    );
+
+    var document = factory.createPurchaseDocumentData(
+      order,
+      List.of(item),
+      createdAt.plusSeconds(60),
+      true,
+      "Test Shop",
+      "",
+      "card"
+    );
+
+    assertThat(document.sellerEmail())
+      .isEqualTo("contact@example.com");
+
+    assertThat(document.buyerEmail())
+      .isEqualTo("customer@example.com");
   }
 
   private Order savedOrder(

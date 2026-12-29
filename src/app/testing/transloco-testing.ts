@@ -1,6 +1,6 @@
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import pl from '../core/i18n/pl.json';
-import en from '../core/i18n/en.json';
+import { pl } from '../core/i18n/pl';
+import { en } from '../core/i18n/en';
 
 export function getTranslocoTestingModule() {
   return TranslocoTestingModule.forRoot({

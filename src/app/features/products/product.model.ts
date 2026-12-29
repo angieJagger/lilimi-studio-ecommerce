@@ -13,6 +13,7 @@ export interface ProductImage {
 }
 
 interface ProductBase {
+  readonly details?: import('./product-details.model').ProductDetails | null;
   readonly images?: readonly ProductImage[];
   readonly id: string;
   readonly slug: string;
@@ -29,8 +30,15 @@ export interface EmbroideryPattern extends ProductBase {
 
 export interface EmbroideredProduct extends ProductBase {
   readonly category: 'embroidered-products';
+  readonly productType: 'sweatshirt' | 'tshirt' | 'tote' | 'physical';
+  readonly variantAttributes?: readonly ProductVariantAttribute[];
   readonly madeToOrder: boolean;
   readonly personalizationAvailable: boolean;
+}
+
+export interface ProductVariantAttribute {
+  readonly name: string;
+  readonly values: readonly string[];
 }
 
 export type Product = EmbroideryPattern | EmbroideredProduct;

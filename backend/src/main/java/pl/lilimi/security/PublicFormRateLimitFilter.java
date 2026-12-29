@@ -30,10 +30,30 @@ public class PublicFormRateLimitFilter
       "/api/auth/register"
     );
 
+  private final PathPatternRequestMatcher passwordResetRequest =
+    PathPatternRequestMatcher.withDefaults().matcher(
+      HttpMethod.POST,
+      "/api/auth/request-password-reset"
+    );
+
+  private final PathPatternRequestMatcher verificationResend =
+    PathPatternRequestMatcher.withDefaults().matcher(
+      HttpMethod.POST,
+      "/api/auth/resend-verification"
+    );
+
   private final PathPatternRequestMatcher downloadLink =
     PathPatternRequestMatcher.withDefaults().matcher(
       HttpMethod.POST,
       "/api/digital-downloads/resend"
+    );
+
+  private final PathPatternRequestMatcher order =
+    PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/orders");
+
+  private final PathPatternRequestMatcher quantityCheck =
+    PathPatternRequestMatcher.withDefaults().matcher(
+      HttpMethod.GET, "/api/products/{slug}/quantity-check"
     );
 
   public PublicFormRateLimitFilter(
@@ -48,7 +68,11 @@ public class PublicFormRateLimitFilter
   ) {
     return !inquiry.matches(request)
       && !registration.matches(request)
-      && !downloadLink.matches(request);
+      && !passwordResetRequest.matches(request)
+      && !verificationResend.matches(request)
+      && !downloadLink.matches(request)
+      && !order.matches(request)
+      && !quantityCheck.matches(request);
   }
 
   @Override
@@ -66,6 +90,14 @@ public class PublicFormRateLimitFilter
         retryAfter = limiter.reserveInquiry(source);
       } else if (registration.matches(request)) {
         retryAfter = limiter.reserveRegistration(source);
+      } else if (passwordResetRequest.matches(request)) {
+        retryAfter = limiter.reservePasswordReset(source);
+      } else if (verificationResend.matches(request)) {
+        retryAfter = limiter.reserveVerificationResend(source);
+      } else if (quantityCheck.matches(request)) {
+        retryAfter = limiter.reserveQuantityCheck(source);
+      } else if (order.matches(request)) {
+        retryAfter = limiter.reserveOrderRequest(source);
       } else {
         retryAfter = limiter.reserveDownloadLink(source);
       }

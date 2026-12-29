@@ -8,8 +8,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 @Component
 public class StripeWebhookVerifier {
+
+  private static final Logger log = LoggerFactory.getLogger(StripeWebhookVerifier.class);
 
   private final String secret;
 
@@ -51,8 +56,13 @@ public class StripeWebhookVerifier {
         secret
       );
     } catch (SignatureVerificationException exception) {
+      log.warn("Stripe webhook rejected: signature verification failed");
       throw invalidWebhook();
     } catch (RuntimeException exception) {
+      log.warn(
+        "Stripe webhook rejected: event parsing failed ({})",
+        exception.getClass().getSimpleName()
+      );
       throw invalidWebhook();
     }
 
@@ -67,6 +77,7 @@ public class StripeWebhookVerifier {
         || event.getType().length() > 100
         || !Boolean.FALSE.equals(event.getLivemode())
     ) {
+      log.warn("Stripe webhook rejected: invalid event fields or non-test event");
       throw invalidWebhook();
     }
 

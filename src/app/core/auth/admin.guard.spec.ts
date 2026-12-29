@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
+  RedirectCommand,
   Router,
   RouterStateSnapshot,
   UrlTree,
@@ -18,9 +19,12 @@ describe('adminGuard', () => {
 
   const session = {
     refresh: vi.fn(),
+    mfaRequired: vi.fn(),
   };
 
   beforeEach(() => {
+    session.mfaRequired.mockReset();
+    session.mfaRequired.mockReturnValue(false);
     session.refresh.mockReset();
 
     TestBed.configureTestingModule({
@@ -78,7 +82,10 @@ describe('adminGuard', () => {
     expectLoginRedirect(result, '/en/account/login');
   });
 
-  it('should redirect a customer without administrator access', async () => {
+  it.each([
+    ['/pl/admin/orders', '/pl/403'],
+    ['/en/admin/products', '/en/403'],
+  ])('should show the 403 page to a customer opening %s', async (url, expectedUrl) => {
     session.refresh.mockReturnValue(
       of({
         email: 'customer@example.com',
@@ -86,24 +93,54 @@ describe('adminGuard', () => {
       }),
     );
 
-    const result = await checkAccess('/pl/admin/orders');
+    const result = await checkAccess(url);
 
-    expectLoginRedirect(result, '/pl/account/login');
+    expect(result).toBeInstanceOf(RedirectCommand);
+
+    if (!(result instanceof RedirectCommand)) {
+      throw new Error('Expected the 403 page');
+    }
+
+    expect(router.serializeUrl(result.redirectTo)).toBe(expectedUrl);
+    expect(result.navigationBehaviorOptions?.skipLocationChange).toBe(true);
   });
 
-  it('should redirect to login when the session check fails', async () => {
-    session.refresh.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 503,
-            statusText: 'Service Unavailable',
-          }),
-      ),
-    );
+  it.each([
+    [503, '/en/admin/orders', '/en/503'],
+    [0, '/pl/admin/products', '/pl/503'],
+  ])(
+    'should show the 503 page, not the login, when the session check fails with %s',
+    async (status, url, expectedUrl) => {
+      session.refresh.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
 
-    const result = await checkAccess('/en/admin/orders');
+      const result = await checkAccess(url);
 
-    expectLoginRedirect(result, '/en/account/login');
+      expect(result).toBeInstanceOf(RedirectCommand);
+
+      if (!(result instanceof RedirectCommand)) {
+        throw new Error('Expected the 503 page');
+      }
+
+      expect(router.serializeUrl(result.redirectTo)).toBe(expectedUrl);
+      expect(result.navigationBehaviorOptions?.skipLocationChange).toBe(true);
+    },
+  );
+
+  it('should redirect an administrator awaiting MFA to Polish verification', async () => {
+    session.refresh.mockReturnValue(of(null));
+    session.mfaRequired.mockReturnValue(true);
+
+    const result = await checkAccess('/pl/admin/orders');
+
+    expectLoginRedirect(result, '/pl/account/mfa');
+  });
+
+  it('should redirect an administrator awaiting MFA to English verification', async () => {
+    session.refresh.mockReturnValue(of(null));
+    session.mfaRequired.mockReturnValue(true);
+
+    const result = await checkAccess('/en/admin/products');
+
+    expectLoginRedirect(result, '/en/account/mfa');
   });
 });

@@ -1,5 +1,11 @@
 <app-header></app-header>
 
+@if (shopMode.demo()) {
+  <aside class="shop-demo-notice" [attr.aria-label]="'shopMode.title' | transloco">
+    <div class="container">{{ 'shopMode.notice' | transloco }}</div>
+  </aside>
+}
+
 <main>
   <router-outlet></router-outlet>
 </main>

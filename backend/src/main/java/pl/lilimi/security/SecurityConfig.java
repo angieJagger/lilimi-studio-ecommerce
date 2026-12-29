@@ -1,5 +1,7 @@
 package pl.lilimi.security;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -10,17 +12,21 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import pl.lilimi.auth.persistence.UserAccountRepository;
 import pl.lilimi.auth.application.LoginRateLimiter;
+import pl.lilimi.auth.mfa.AdminMfaSession;
 import pl.lilimi.security.application.PublicFormRateLimiter;
+import pl.lilimi.security.turnstile.TurnstileFilter;
+import pl.lilimi.security.turnstile.TurnstileVerifier;
 
-
+import static pl.lilimi.security.SessionCookieConfiguration.SESSION_COOKIE_NAME;
 
 @Configuration
 @EnableWebSecurity
@@ -36,21 +42,34 @@ public class SecurityConfig {
     UserAccountRepository accounts,
     LoginRateLimiter loginRateLimiter,
     PublicFormRateLimiter publicFormRateLimiter,
-    Environment environment
+    Environment environment,
+    TurnstileVerifier turnstileVerifier
   ) throws Exception {
 
     http
       .addFilterBefore(new LoginRateLimitFilter(loginRateLimiter),
         UsernamePasswordAuthenticationFilter.class)
+      .addFilterAfter(
+        new TurnstileFilter(turnstileVerifier),
+        CsrfFilter.class
+      )
       .addFilterBefore(
         new PublicFormRateLimitFilter(publicFormRateLimiter),
-        LoginRateLimitFilter.class
+        CsrfFilter.class
       )
       .addFilterAfter(
         new CredentialsVersionFilter(accounts),
         SecurityContextHolderFilter.class
       )
+      .addFilterAfter(
+        new AdminMfaFilter(),
+        CredentialsVersionFilter.class
+      )
       .authorizeHttpRequests(authorize -> {
+        authorize
+          .dispatcherTypeMatchers(DispatcherType.ERROR)
+          .permitAll();
+
         if (environment.acceptsProfiles(Profiles.of("local"))) {
           authorize.requestMatchers(
             "/swagger-ui.html",
@@ -69,10 +88,13 @@ public class SecurityConfig {
           "/api/products/**",
           "/actuator/health",
           "/api/auth/csrf",
+          "/api/auth/session",
+          "/api/security/turnstile",
+          "/api/shop/configuration",
           "/api/payments/attempts/*",
           "/api/orders/*/items/*/download",
           "/api/orders/*/downloads",
-          "/api/orders/*/downloads",
+          "/api/orders/*/guest-payment",
           "/api/digital-downloads",
           "/api/digital-downloads/items/*/download"
         ).permitAll()
@@ -107,11 +129,13 @@ public class SecurityConfig {
           HttpMethod.PUT,
           "/api/account/profile"
         ).hasRole("CUSTOMER")
+        .requestMatchers("/api/auth/mfa/**").hasRole("ADMIN")
         .requestMatchers("/api/admin/**").hasRole("ADMIN")
           .anyRequest().denyAll();
       })
       .csrf(csrf -> csrf
         .spa()
+        .csrfTokenRepository(csrfTokenRepository())
         .ignoringRequestMatchers(
           PathPatternRequestMatcher.withDefaults().matcher(
             HttpMethod.POST,
@@ -129,9 +153,17 @@ public class SecurityConfig {
         .loginProcessingUrl("/api/auth/login")
         .usernameParameter("email")
         .passwordParameter("password")
-        .successHandler((request, response, authentication) ->
-          response.setStatus(204)
-        )
+        .successHandler((request, response, authentication) -> {
+          AdminMfaSession.clear(request.getSession(false));
+          response.setHeader("Cache-Control", "no-store");
+
+          boolean admin = authentication.getAuthorities().stream()
+            .anyMatch(authority ->
+              authority.getAuthority().equals("ROLE_ADMIN")
+            );
+
+          response.setStatus(admin ? 202 : 204);
+        })
         .failureHandler((request, response, exception) ->
           response.setStatus(401)
         )
@@ -141,7 +173,7 @@ public class SecurityConfig {
         .logoutUrl("/api/auth/logout")
         .invalidateHttpSession(true)
         .clearAuthentication(true)
-        .deleteCookies("JSESSIONID")
+        .deleteCookies(SESSION_COOKIE_NAME)
         .logoutSuccessHandler((request, response, authentication) ->
           response.setStatus(204)
         )
@@ -156,5 +188,13 @@ public class SecurityConfig {
         )
       );
     return http.build();
+  }
+
+  private static CookieCsrfTokenRepository csrfTokenRepository() {
+    var repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+
+    repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax"));
+
+    return repository;
   }
 }

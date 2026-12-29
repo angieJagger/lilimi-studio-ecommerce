@@ -26,12 +26,13 @@ describe('ServicesOverview', () => {
     );
 
     expect(headings).toEqual([
-      'Strony internetowe i WordPress',
-      'Sklepy internetowe',
-      'Poprawki i utrzymanie',
+      'Wizytówki i strony firmowe',
+      'Dedykowany e-\u2060commerce', // word joiner keeps "e-commerce" on one line
+      'Automatyzacja procesów',
+      'Wsparcie i utrzymanie',
     ]);
 
-    expect(element.querySelectorAll('.service-row__included li')).toHaveLength(12);
+    expect(element.querySelectorAll('.service-row__included li')).toHaveLength(16);
     expect(element.querySelector('.service-row__included li')?.textContent).toContain(
       'Układ dopasowany do telefonu, tabletu i komputera',
     );
@@ -40,7 +41,15 @@ describe('ServicesOverview', () => {
   });
 
   it('should pass the correct project type in both languages', async () => {
-    const projectTypes = ['website', 'other', 'other', 'uxUi', 'graphicDesign', 'digitizing'];
+    const projectTypes = [
+      'website',
+      'other',
+      'other',
+      'other',
+      'uxUi',
+      'graphicDesign',
+      'digitizing',
+    ];
 
     const links = () =>
       Array.from(
@@ -49,7 +58,7 @@ describe('ServicesOverview', () => {
         ),
       );
 
-    expect(links()).toHaveLength(6);
+    expect(links()).toHaveLength(7);
 
     links().forEach((link, index) => {
       expect(link.getAttribute('href')).toBe(

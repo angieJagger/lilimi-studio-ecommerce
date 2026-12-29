@@ -6,8 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import pl.lilimi.auth.domain.PasswordResetToken;
-import pl.lilimi.auth.domain.UserAccount;
-import pl.lilimi.auth.domain.UserRole;
 import pl.lilimi.auth.persistence.PasswordResetTokenRepository;
 import pl.lilimi.auth.persistence.UserAccountRepository;
 
@@ -24,7 +22,7 @@ import java.util.UUID;
 @Service
 public class PasswordResetService {
 
-  private static final Duration TOKEN_VALIDITY = Duration.ofMinutes(30);
+  static final Duration TOKEN_VALIDITY = Duration.ofMinutes(30);
 
   private final PasswordResetTokenRepository tokens;
   private final UserAccountRepository accounts;
@@ -49,7 +47,7 @@ public class PasswordResetService {
     var account = accounts.findByIdForUpdate(accountId)
       .orElseThrow(() -> new IllegalStateException("Account not found"));
 
-    if (!canResetPassword(account)) {
+    if (!account.canResetPassword()) {
       throw new IllegalStateException(
         "Account is not eligible for password reset"
       );
@@ -96,7 +94,7 @@ public class PasswordResetService {
 
     if (
       !token.isUsableAt(now) ||
-        !canResetPassword(account) ||
+        !account.canResetPassword() ||
         token.getCredentialsVersion() != account.getCredentialsVersion()
     ) {
       throw invalidToken();
@@ -106,15 +104,6 @@ public class PasswordResetService {
 
     account.changePasswordHash(encodedPassword);
     token.consume(now);
-  }
-
-  private boolean canResetPassword(UserAccount account) {
-    return account.isEnabled()
-      && account.getRole() == UserRole.CUSTOMER
-      && (
-      !account.isEmailVerificationRequired() ||
-        account.isEmailVerified()
-    );
   }
 
   private void validatePassword(String password) {

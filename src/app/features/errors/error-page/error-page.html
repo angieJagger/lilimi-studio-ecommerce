@@ -1,0 +1,53 @@
+<section
+  class="error-page"
+  [class.error-page--403]="errorCode === 403"
+  [class.error-page--404]="errorCode === 404"
+  [class.error-page--503]="errorCode === 503"
+>
+  <span class="error-page__mark error-page__mark--top-left" aria-hidden="true"></span>
+  <span class="error-page__mark error-page__mark--top-right" aria-hidden="true"></span>
+  <span class="error-page__mark error-page__mark--bottom-left" aria-hidden="true"></span>
+  <span class="error-page__mark error-page__mark--bottom-right" aria-hidden="true"></span>
+
+  <div class="container error-page__inner">
+    <div class="error-page__visual" aria-hidden="true">
+      <img
+        class="error-page__image"
+        [src]="page.image.src"
+        [width]="page.image.width"
+        [height]="page.image.height"
+        alt=""
+        decoding="async"
+        fetchpriority="high"
+      />
+      <span class="error-page__code">{{ errorCode }}</span>
+    </div>
+
+    <div class="error-page__copy">
+      <p class="studio-eyebrow error-page__label">
+        {{ page.translationKey + '.label' | transloco }}
+      </p>
+      <h1 class="heading-1 error-page__title">
+        {{ page.translationKey + '.title' | transloco }}
+      </h1>
+      <p class="error-page__description">
+        {{ page.translationKey + '.description' | transloco }}
+      </p>
+
+      <div class="error-page__actions">
+        @if (primaryLink) {
+          <a class="button button--primary" [routerLink]="primaryLink">
+            {{ page.translationKey + '.primary' | transloco }}
+          </a>
+        } @else {
+          <button class="button button--primary" type="button" (click)="reload()">
+            {{ page.translationKey + '.primary' | transloco }}
+          </button>
+        }
+        <a class="button button--secondary" [routerLink]="secondaryLink">
+          {{ page.translationKey + '.secondary' | transloco }}
+        </a>
+      </div>
+    </div>
+  </div>
+</section>

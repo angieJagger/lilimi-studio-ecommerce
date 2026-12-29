@@ -29,6 +29,11 @@ public interface PaymentAttemptRepository
     Collection<PaymentAttemptStatus> statuses
   );
 
+  boolean existsByOrderIdAndStatusIn(
+    UUID orderId,
+    Collection<PaymentAttemptStatus> statuses
+  );
+
   boolean existsByOrderIdAndStatus(
     UUID orderId,
     PaymentAttemptStatus status
@@ -59,5 +64,24 @@ public interface PaymentAttemptRepository
   """, nativeQuery = true)
   List<PaymentAttempt> findPaymentSummaries(
     @Param("orderIds") Collection<UUID> orderIds
+  );
+
+  @Query("""
+  select attempt
+  from PaymentAttempt attempt
+  where attempt.status = :status
+    and attempt.paymentMethodType is null
+    and attempt.paymentMethodLookupPermanentlyFailed = false
+    and attempt.paymentMethodLookupAttempts < :maxAttempts
+  """)
+  List<PaymentAttempt> findUnfinishedPaymentMethodLookups(
+    @Param("status") PaymentAttemptStatus status,
+    @Param("maxAttempts") int maxAttempts
+  );
+
+  Optional<PaymentAttempt>
+  findFirstByOrderIdAndStatusOrderByPaidAtDescIdDesc(
+    UUID orderId,
+    PaymentAttemptStatus status
   );
 }

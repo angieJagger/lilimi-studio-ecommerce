@@ -60,6 +60,11 @@ class OrderServiceTest {
 
   @Test
   void shouldCreateMixedOrderWithPricesFromCatalog() {
+    jdbc.update("""
+      UPDATE garment_stock SET quantity = 2
+      WHERE product_id = 'embroidered-002'
+        AND fit = 'men' AND size = 'M' AND color = 'black'
+      """);
     var request = new CreateOrderRequest(
       "en",
       contact(),

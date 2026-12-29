@@ -24,6 +24,28 @@ describe('OrderSubmissionKeyService', () => {
     ],
   };
 
+  const physicalRequest = (options: Record<string, string>): CreateOrderRequest => ({
+    ...request,
+    delivery: {
+      kind: 'courier',
+      methodId: 'dpd-courier',
+      address: {
+        addressLine1: 'Testowa 10',
+        postalCode: '65-001',
+        city: 'Zielona Góra',
+        countryCode: 'PL',
+      },
+    },
+    items: [
+      {
+        kind: 'physical',
+        productId: 'physical-001',
+        options,
+        quantity: 1,
+      },
+    ],
+  });
+
   let storage: Map<string, string>;
 
   const digest = vi.fn();
@@ -72,6 +94,16 @@ describe('OrderSubmissionKeyService', () => {
     expect(first).toBe(firstKey);
     expect(second).toBe(first);
     expect(randomUUID).toHaveBeenCalledTimes(1);
+  });
+
+  it('should produce the same hash input regardless of physical option order', async () => {
+    const service = new OrderSubmissionKeyService();
+
+    await service.getKey(physicalRequest({ Color: 'Green', Size: 'M' }));
+    await service.getKey(physicalRequest({ Size: 'M', Color: 'Green' }));
+
+    expect(digest).toHaveBeenCalledTimes(2);
+    expect(digest.mock.calls[0][1]).toEqual(digest.mock.calls[1][1]);
   });
 
   it('should recover the key in a new service instance', async () => {
@@ -156,5 +188,91 @@ describe('OrderSubmissionKeyService', () => {
 
     expect(next).toBe(secondKey);
     expect(next).not.toBe(first);
+  });
+
+  it('should produce different hash inputs when a physical option value changes', async () => {
+    const service = new OrderSubmissionKeyService();
+
+    await service.getKey(physicalRequest({ Color: 'Green', Size: 'M' }));
+    await service.getKey(physicalRequest({ Color: 'Green', Size: 'S' }));
+
+    expect(digest).toHaveBeenCalledTimes(2);
+    expect(digest.mock.calls[0][1]).not.toEqual(digest.mock.calls[1][1]);
+  });
+
+  it('should recover a legacy submission key without a hash version', async () => {
+    const legacyRequest = physicalRequest({
+      Size: 'M',
+      Color: 'Green',
+    });
+
+    const legacyBytes = new TextEncoder().encode(JSON.stringify(legacyRequest));
+
+    storage.set(
+      'lilimi.pending-order-submission',
+      JSON.stringify({
+        key: firstKey,
+        signature: '01'.repeat(32),
+        completed: false,
+      }),
+    );
+
+    digest.mockImplementation(async (_algorithm: string, bytes: Uint8Array) => {
+      const matchesLegacy =
+        new TextDecoder().decode(bytes) === new TextDecoder().decode(legacyBytes);
+
+      return new Uint8Array(32).fill(matchesLegacy ? 1 : 2).buffer;
+    });
+
+    const service = new OrderSubmissionKeyService();
+
+    const recoveredKey = await service.getKey(legacyRequest);
+
+    expect(recoveredKey).toBe(firstKey);
+    expect(randomUUID).not.toHaveBeenCalled();
+  });
+
+  it('should store the current hash version for new submissions', async () => {
+    const service = new OrderSubmissionKeyService();
+
+    await service.getKey(request);
+
+    const stored = JSON.parse(storage.get('lilimi.pending-order-submission')!);
+
+    expect(stored.hashVersion).toBe(2);
+  });
+
+  it('should reuse the same key for concurrent identical requests', async () => {
+    const service = new OrderSubmissionKeyService();
+
+    const [first, second] = await Promise.all([service.getKey(request), service.getKey(request)]);
+
+    expect(first).toBe(firstKey);
+    expect(second).toBe(first);
+    expect(randomUUID).toHaveBeenCalledTimes(1);
+  });
+
+  it('should create only one new key for concurrent requests replacing a legacy submission', async () => {
+    storage.set(
+      'lilimi.pending-order-submission',
+      JSON.stringify({
+        key: secondKey,
+        signature: '02'.repeat(32),
+        completed: false,
+      }),
+    );
+
+    const service = new OrderSubmissionKeyService();
+
+    const [first, second] = await Promise.all([service.getKey(request), service.getKey(request)]);
+
+    expect(first).toBe(firstKey);
+    expect(second).toBe(first);
+    expect(randomUUID).toHaveBeenCalledTimes(1);
+
+    const stored = JSON.parse(storage.get('lilimi.pending-order-submission')!);
+
+    expect(stored.hashVersion).toBe(2);
+    expect(stored.key).toBe(firstKey);
   });
 });

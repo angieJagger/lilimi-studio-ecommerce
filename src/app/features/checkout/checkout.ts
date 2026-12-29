@@ -1,16 +1,23 @@
-import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { email, form, FormField, required, validate } from '@angular/forms/signals';
+import { FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CartService } from '../cart/cart.service';
+import { getOrderErrorKey, getOrderStockLimit } from './checkout-error.mapper';
+import { mapCheckoutRequest } from './checkout-request.mapper';
+import { createAddressForm, createContactForm } from './checkout-validation';
+import { GuestPaymentRecovery } from './guest-payment-recovery.service';
 import { deliveryMethods, DeliveryMethodId } from './delivery.model';
-import type {
-  CreateOrderRequest,
-  CreateOrderResponse,
-  OrderDelivery,
-  OrderItem,
-} from './order.model';
+import type { CreateOrderRequest, CreateOrderResponse } from './order.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, of, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../core/auth/auth-session.service';
@@ -19,10 +26,12 @@ import type { CustomerProfile } from '../../core/customer/customer-profile.model
 import { OrderApiService } from './order-api.service';
 import { OrderSubmissionKeyService } from './order-submission-key.service';
 import { PaymentApiService } from './payment-api.service';
+import { PaymentRedirectService } from './payment-redirect.service';
+import { TurnstileWidget, type TurnstileState } from '../../core/turnstile/turnstile-widget';
 
 @Component({
   selector: 'app-checkout',
-  imports: [RouterLink, TranslocoPipe, FormField],
+  imports: [RouterLink, TranslocoPipe, FormField, TurnstileWidget],
   templateUrl: './checkout.html',
   styleUrl: './checkout.scss',
 })
@@ -30,9 +39,24 @@ export class Checkout {
   protected readonly cart = inject(CartService);
 
   private readonly session = inject(AuthSessionService);
+  private readonly turnstile = viewChild(TurnstileWidget);
+
+  protected readonly isGuestCheckout = computed(() => this.session.user() == null);
+  protected readonly turnstileState = signal<TurnstileState>({
+    ready: false,
+    token: null,
+  });
+  protected readonly canSubmitOrder = computed(
+    () => !this.isGuestCheckout() || this.turnstileState().ready,
+  );
   private readonly profileApi = inject(CustomerProfileApiService);
   protected readonly isLoadingProfile = signal(false);
   protected readonly profileLoadFailed = signal(false);
+
+  protected readonly recovery = inject(GuestPaymentRecovery);
+  protected readonly restoring = signal(false);
+  protected readonly recoveryError = signal<string | null>(null);
+  private restored = false;
 
   private readonly orderApi = inject(OrderApiService);
   private readonly destroyRef = inject(DestroyRef);
@@ -41,15 +65,17 @@ export class Checkout {
   private readonly submissionKeys = inject(OrderSubmissionKeyService);
   protected readonly createdOrder = signal<CreateOrderResponse | null>(null);
   protected readonly orderErrorKey = signal<string | null>(null);
+  protected readonly orderStockLimit = signal<{ max: number; productName: string } | null>(null);
 
   private readonly paymentApi = inject(PaymentApiService);
+  private readonly paymentRedirect = inject(PaymentRedirectService);
   private paymentKey: string | null = null;
 
   protected readonly isStartingPayment = signal(false);
   protected readonly paymentErrorKey = signal<string | null>(null);
   protected readonly paymentStatusKey = signal<string | null>(null);
 
-  protected readonly requiresShipping = computed(() => this.cart.sweatshirts().length > 0);
+  protected readonly requiresShipping = this.cart.requiresShipping;
 
   protected readonly deliveryMethods = deliveryMethods;
 
@@ -69,40 +95,7 @@ export class Checkout {
     city: '',
   });
 
-  protected readonly addressForm = form(this.addressModel, (path) => {
-    for (const field of ['addressLine1', 'postalCode', 'city'] as const) {
-      required(path[field], {
-        when: () => this.requiresAddress(),
-        message: 'checkout.errors.addressRequired',
-      });
-
-      validate(path[field], ({ value }) => {
-        const text = value();
-
-        return this.requiresAddress() && text.length > 0 && text.trim() === ''
-          ? {
-              kind: 'blank',
-              message: 'checkout.errors.addressRequired',
-            }
-          : undefined;
-      });
-    }
-
-    validate(path.postalCode, ({ value }) => {
-      const code = value().trim();
-
-      if (!this.requiresAddress() || code === '') {
-        return undefined;
-      }
-
-      return /^\d{2}-\d{3}$/.test(code)
-        ? undefined
-        : {
-            kind: 'postalCode',
-            message: 'checkout.errors.postalCodeInvalid',
-          };
-    });
-  });
+  protected readonly addressForm = createAddressForm(this.addressModel, this.requiresAddress);
 
   protected readonly addressFields = [
     { name: 'addressLine1', autocomplete: 'address-line1' },
@@ -180,30 +173,7 @@ export class Checkout {
     phone: '',
   });
 
-  protected readonly contactForm = form(this.contactModel, (path) => {
-    required(path.fullName, {
-      message: 'checkout.errors.nameRequired',
-    });
-
-    validate(path.fullName, ({ value }) => {
-      const name = value();
-
-      return name.length > 0 && name.trim() === ''
-        ? {
-            kind: 'blank',
-            message: 'checkout.errors.nameRequired',
-          }
-        : undefined;
-    });
-
-    required(path.email, {
-      message: 'checkout.errors.emailRequired',
-    });
-
-    email(path.email, {
-      message: 'checkout.errors.emailInvalid',
-    });
-  });
+  protected readonly contactForm = createContactForm(this.contactModel);
 
   protected readonly contactFields = [
     { name: 'fullName', type: 'text', autocomplete: 'name' },
@@ -212,6 +182,7 @@ export class Checkout {
   ] as const;
 
   protected readonly submissionAttempted = signal(false);
+  private reviewedTotal: number | null = null;
   protected readonly checkoutStep = signal<'details' | 'review'>('details');
 
   protected readonly deliveryMissing = computed(
@@ -233,73 +204,16 @@ export class Checkout {
       return null;
     }
 
-    const contact = this.contactModel();
-    const phone = contact.phone.trim();
-
-    let delivery: OrderDelivery;
-
-    if (this.requiresShipping()) {
-      const method = this.selectedDelivery();
-
-      if (method?.kind !== 'courier' || method.id === 'inpost-locker') {
-        return null;
-      }
-
-      const address = this.addressModel();
-      const addressLine2 = address.addressLine2.trim();
-
-      delivery = {
-        kind: 'courier',
-        methodId: method.id,
-        address: {
-          addressLine1: address.addressLine1.trim(),
-          ...(addressLine2 ? { addressLine2 } : {}),
-          postalCode: address.postalCode.trim(),
-          city: address.city.trim(),
-          countryCode: 'PL',
-        },
-      };
-    } else {
-      delivery = {
-        kind: 'digital',
-      };
-    }
-
-    const items: OrderItem[] = [];
-
-    for (const product of this.cart.patterns()) {
-      items.push({
-        kind: 'digital',
-        productId: product.id,
-        quantity: 1,
-      });
-    }
-
-    for (const item of this.cart.sweatshirts()) {
-      items.push({
-        kind: 'sweatshirt',
-        productId: item.productId,
-        patternId: item.patternId,
-        configuration: {
-          fit: item.configuration.fit,
-          size: item.configuration.size,
-          color: item.configuration.color,
-          embroideryOptionId: item.configuration.embroideryOptionId,
-        },
-        quantity: item.quantity,
-      });
-    }
-
-    return {
+    return mapCheckoutRequest({
       language: this.language(),
-      contact: {
-        fullName: contact.fullName.trim(),
-        email: contact.email.trim(),
-        ...(phone ? { phone } : {}),
-      },
-      delivery,
-      items,
-    };
+      contact: this.contactModel(),
+      address: this.addressModel(),
+      requiresShipping: this.requiresShipping(),
+      method: this.selectedDelivery(),
+      patterns: this.cart.patterns(),
+      physicalItems: this.cart.physicalItems(),
+      sweatshirts: this.cart.sweatshirts(),
+    });
   });
 
   constructor() {
@@ -392,21 +306,35 @@ export class Checkout {
       return;
     }
 
+    this.orderErrorKey.set(null);
+    this.reviewedTotal = this.totalInGrosz();
     this.checkoutStep.set('review');
   }
 
   protected async submitOrder(): Promise<void> {
-    if (this.checkoutStep() !== 'review' || this.isSubmitting() || this.createdOrder() !== null) {
+    if (
+      this.checkoutStep() !== 'review' ||
+      this.isSubmitting() ||
+      this.createdOrder() !== null ||
+      !this.canSubmitOrder()
+    ) {
       return;
     }
 
     const request = this.orderRequest();
 
-    if (request === null) {
+    const expectedTotal = this.reviewedTotal;
+    if (request === null || expectedTotal === null) {
+      return;
+    }
+    if (this.totalInGrosz() !== expectedTotal) {
+      this.returnToDetails();
+      this.orderErrorKey.set('checkout.orderErrors.priceChanged');
       return;
     }
 
     this.orderErrorKey.set(null);
+    this.orderStockLimit.set(null);
     this.isSubmitting.set(true);
 
     try {
@@ -417,27 +345,65 @@ export class Checkout {
       }
 
       this.orderApi
-        .createOrder(request, idempotencyKey)
+        .createOrder(
+          request,
+          idempotencyKey,
+          this.isGuestCheckout() ? this.turnstileState().token : null,
+          expectedTotal,
+        )
         .pipe(
           takeUntilDestroyed(this.destroyRef),
           finalize(() => this.isSubmitting.set(false)),
         )
         .subscribe({
           next: (order) => {
+            if (this.isGuestCheckout()) {
+              this.recovery.remember(order.paymentsEnabled ? order.id : null);
+            }
             this.createdOrder.set(order);
             this.submissionKeys.markCompleted(idempotencyKey);
             this.cart.clear();
           },
           error: (error: unknown) => {
-            this.orderErrorKey.set(this.getOrderErrorKey(error));
+            this.turnstile()?.reset();
+            this.handleOrderError(error);
           },
         });
     } catch (error: unknown) {
       if (!this.destroyRef.destroyed) {
         this.isSubmitting.set(false);
-        this.orderErrorKey.set(this.getOrderErrorKey(error));
+        this.handleOrderError(error);
       }
     }
+  }
+
+  protected restoreGuestPayment(): void {
+    const id = this.recovery.orderId();
+    if (!id || !this.isGuestCheckout() || this.restoring() || this.cart.itemCount()) {
+      return;
+    }
+
+    this.restoring.set(true);
+    this.recoveryError.set(null);
+    this.orderApi.getGuestPayment(id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.restoring.set(false)),
+    ).subscribe({
+      next: (order) => {
+        if (this.isGuestCheckout() && !this.cart.itemCount() && order.id === id) {
+          this.restored = true;
+          this.createdOrder.set(order);
+        }
+      },
+      error: (error: unknown) => {
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.recovery.remember(null);
+          this.recoveryError.set('checkoutPayment.unavailable');
+        } else {
+          this.recoveryError.set('checkoutPayment.connectionError');
+        }
+      },
+    });
   }
 
   protected startPayment(): void {
@@ -459,8 +425,10 @@ export class Checkout {
       return;
     }
 
-    this.paymentApi
-      .startCheckout(order.id, this.paymentKey)
+    const checkout = this.restored
+      ? this.paymentApi.resumeCheckout(order.id, this.paymentKey)
+      : this.paymentApi.startCheckout(order.id, this.paymentKey);
+    checkout
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isStartingPayment.set(false)),
@@ -468,6 +436,9 @@ export class Checkout {
       .subscribe({
         next: (result) => {
           if (result.status === 'succeeded') {
+            if (this.recovery.orderId() === order.id) {
+              this.recovery.remember(null);
+            }
             this.paymentStatusKey.set('checkoutPayment.alreadyPaid');
             return;
           }
@@ -483,19 +454,7 @@ export class Checkout {
           }
 
           try {
-            const url = new URL(result.checkoutUrl);
-
-            if (
-              url.protocol !== 'https:' ||
-              url.hostname !== 'checkout.stripe.com' ||
-              url.username !== '' ||
-              url.password !== '' ||
-              (url.port !== '' && url.port !== '443')
-            ) {
-              throw new Error('Invalid checkout URL');
-            }
-
-            window.location.assign(url.href);
+            this.paymentRedirect.redirect(result.checkoutUrl);
           } catch {
             this.paymentErrorKey.set('checkoutPayment.error');
           }
@@ -510,32 +469,24 @@ export class Checkout {
       });
   }
 
-  private getOrderErrorKey(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) {
-      return 'checkout.orderErrors.generic';
+  private handleOrderError(error: unknown): void {
+    const limit = getOrderStockLimit(error);
+    if (limit) {
+      const line = limit.variantId !== null
+        ? this.cart.sweatshirtLines().find((entry) => entry.variantId === limit.variantId)
+        : this.cart.physicalLines().find(({ item }) => item.productId === limit.productId);
+      this.orderStockLimit.set({
+        max: limit.max,
+        productName: line?.product?.name[this.language()] ?? limit.productId,
+      });
+      return;
     }
 
-    if (error.status === 0) {
-      return 'checkout.orderErrors.connection';
-    }
-
-    if (error.status === 429) {
-      return 'checkout.orderErrors.tooManyRequests';
-    }
-
-    switch (error.error?.code) {
-      case 'ORDER_PRODUCT_UNAVAILABLE':
-        return 'checkout.orderErrors.unavailable';
-
-      case 'ORDER_DELIVERY_INVALID':
-        return 'checkout.orderErrors.delivery';
-
-      case 'ORDER_VALIDATION_FAILED':
-      case 'ORDER_REQUEST_INVALID':
-        return 'checkout.orderErrors.validation';
-
-      default:
-        return 'checkout.orderErrors.generic';
+    const key = getOrderErrorKey(error);
+    this.orderErrorKey.set(key);
+    if (key === 'checkout.orderErrors.priceChanged') {
+      this.checkoutStep.set('details');
+      this.cart.reloadPrices();
     }
   }
 
@@ -545,6 +496,7 @@ export class Checkout {
     }
 
     this.orderErrorKey.set(null);
+    this.orderStockLimit.set(null);
     this.checkoutStep.set('details');
   }
 

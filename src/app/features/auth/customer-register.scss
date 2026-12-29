@@ -20,9 +20,6 @@
     display: block;
     margin-top: 1.5rem;
     padding: 1.25rem;
-    border: 1px solid var(--border-default);
-    border-radius: 0.75rem;
-    background: var(--surface-default);
   }
 
   button {
@@ -50,7 +47,7 @@
     font: inherit;
 
     &:focus-visible {
-      outline: 2px solid var(--brand);
+      outline: 2px solid var(--brand-primary);
       outline-offset: 2px;
     }
 

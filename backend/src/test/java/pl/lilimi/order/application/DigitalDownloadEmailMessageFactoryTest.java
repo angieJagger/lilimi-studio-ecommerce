@@ -2,9 +2,12 @@ package pl.lilimi.order.application;
 
 import org.junit.jupiter.api.Test;
 
+import pl.lilimi.CustomerMessagesTestSupport;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderContact;
 import pl.lilimi.order.domain.OrderDelivery;
+import pl.lilimi.shop.PublicSiteProperties;
+import pl.lilimi.shop.ShopProperties;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -23,9 +26,7 @@ class DigitalDownloadEmailMessageFactoryTest {
     Instant.parse("2026-11-08T10:00:00Z");
 
   private final DigitalDownloadEmailMessageFactory factory =
-    new DigitalDownloadEmailMessageFactory(
-      "https://lilimistudio.com/"
-    );
+    createFactory("https://lilimistudio.com/");
 
   @Test
   void shouldCreatePolishMessageWithDownloadLink() {
@@ -96,9 +97,7 @@ class DigitalDownloadEmailMessageFactoryTest {
 
   @Test
   void shouldAllowLocalDevelopmentAddress() {
-    var localFactory = new DigitalDownloadEmailMessageFactory(
-      "http://localhost:4200"
-    );
+    var localFactory = createFactory("http://localhost:4200");
 
     var order = createOrder("pl");
 
@@ -106,26 +105,6 @@ class DigitalDownloadEmailMessageFactoryTest {
       .contains(
         "http://localhost:4200/pl/downloads#token=" + RAW_TOKEN
       );
-  }
-
-  @Test
-  void shouldRejectInvalidPublicAddresses() {
-    String[] addresses = {
-      "http://lilimistudio.com",
-      "https://user@lilimistudio.com",
-      "https://lilimistudio.com?redirect=other",
-      "https://lilimistudio.com#fragment",
-      "https://lilimistudio.com/unexpected",
-      "/relative",
-    };
-
-    for (String address : addresses) {
-      assertThatIllegalArgumentException()
-        .as("Address: %s", address)
-        .isThrownBy(() ->
-          new DigitalDownloadEmailMessageFactory(address)
-        );
-    }
   }
 
   private Order createOrder(String language) {
@@ -147,6 +126,20 @@ class DigitalDownloadEmailMessageFactoryTest {
       order.getId(),
       RAW_TOKEN,
       EXPIRES_AT
+    );
+  }
+
+  private DigitalDownloadEmailMessageFactory createFactory(
+    String publicBaseUrl
+  ) {
+    return new DigitalDownloadEmailMessageFactory(
+      new PublicSiteProperties(publicBaseUrl),
+      CustomerMessagesTestSupport.createMessages(),
+      new ShopProperties(
+        "Lilimi Studio",
+        "contact@lilimistudio.com",
+        true
+      )
     );
   }
 }

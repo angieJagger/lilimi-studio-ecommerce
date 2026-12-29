@@ -1,5 +1,7 @@
 # Lilimi Studio
 
+[![License](https://img.shields.io/badge/license-Proprietary-6B487F)](LICENSE)
+
 A full-stack application combining a digital embroidery shop, embroidered products and custom service inquiries.
 
 I am building Lilimi Studio for my own planned business. I design the interface and develop the Angular frontend, Spring Boot backend, database, tests and deployment infrastructure.
@@ -23,13 +25,19 @@ I am building Lilimi Studio for my own planned business. I design the interface 
 - Downloads after confirmed payment, from the payment result page, customer order details or an emailed link without signing in.
 - Download links expire after seven days. Resend requests use CSRF protection, per-source rate limits and a per-order cooldown; earlier links keep their original expiry dates.
 - Order and inquiry work queues with filters, search, archive views, per-administrator read tracking and URL-preserved navigation.
+- Private project inquiry attachments for logos, artwork and visual references, with file validation and administrator-only downloads.
+- Cloudflare Turnstile protection for registration and project inquiries, with server-side token, hostname and action validation.
+- Mandatory administrator MFA with authenticator codes, encrypted TOTP secrets, hashed single-use recovery codes and account-level rate limiting.
+- PostgreSQL-backed HTTP sessions shared between backend instances.
+- Shared stock for base garments, independent of the selected embroidery size or placement.
+- Optional administrator notifications for new project inquiries and confirmed payments through Telegram and email. Both channels have been verified locally; production configuration is pending.
 
 ## Technology
 
 | Area | Stack |
 | --- | --- |
 | Frontend | Angular 22, TypeScript, signals, RxJS, SCSS, Transloco, SSR |
-| Backend | Java 21, Spring Boot 4, Spring Security, Spring Data JPA |
+| Backend | Java 25, Spring Boot 4, Spring Security, Spring Data JPA |
 | Database | PostgreSQL 17, Flyway |
 | Testing | Vitest, Angular TestBed, JUnit, MockMvc, Testcontainers |
 | Delivery | GitHub Actions, Docker Compose, GHCR, AWS Lightsail, Caddy |
@@ -44,6 +52,18 @@ I am building Lilimi Studio for my own planned business. I design the interface 
 - **A product update does not replace a purchased file.** Downloads use the package version pinned to the order item, rather than the latest upload.
 - **Tests use PostgreSQL.** Integration tests exercise migrations, constraints and concurrency against Testcontainers databases.
 - **Deployments use verified commits.** CI runs tests, dependency audits and image scans before publishing images tagged with the full commit SHA.
+- **A password alone does not grant administrator access.** Protected APIs require an MFA-verified session. Successful verification rotates the session ID, and database updates prevent reuse of accepted TOTP and recovery codes.
+- **HTTP sessions survive instance changes.** Spring Session JDBC stores sessions in PostgreSQL. Session sharing and guest order access have been manually verified across two local backend instances; production currently uses a single backend instance.
+- **CI packages the tested backend artifact.** The backend image uses the JAR produced by the successful verification job, avoiding a second Maven build and dependency download inside Docker. Image scanning remains required before publication.
+- **Administrator notifications use a transactional outbox.** Queue entries commit with the business event. Telegram and email have independent delivery states, bounded retries and expiring worker leases. A unique constraint prevents duplicate queue entries; external delivery can still be repeated if sending succeeds but recording success fails.
+
+## Purchase documents
+
+Verified payments queue a purchase confirmation PDF for physical, digital and
+mixed orders. An opt-in worker sends the attachment, retains the rendered copy
+and retries delivery failures. Seller details and footer text are configurable.
+Sandbox documents carry a test-mode label.
+[Configuration and delivery checks](docs/PROJECT_GUIDE.md#purchase-confirmation-pdf)
 
 ## Digital purchase flow
 
@@ -57,11 +77,11 @@ A resend form accepts the order reference and checkout email, returning the same
 
 ## Run locally
 
-Prerequisites: Node.js 24, npm, JDK 21 and Docker with Linux containers.
+Prerequisites: Node.js 24, npm, JDK 25 and Docker with Linux containers.
 
 For development, run Angular and Spring Boot separately with PostgreSQL and Mailpit. The technical guide includes first-time configuration, startup commands and local Stripe testing:
 
-[Local development setup](docs/PROJECT_GUIDE.md#run-locally)
+[Local development setup](docs/PROJECT_GUIDE.md#run-locally) · [Full Docker Compose stack](deploy/README.md#run-the-complete-stack-locally)
 
 ### Local API documentation
 
@@ -101,15 +121,27 @@ The project covers both interface design and implementation. README screenshots 
 - [Code tour](docs/PROJECT_GUIDE.md#code-tour)
 - [Architecture](docs/PROJECT_GUIDE.md#architecture)
 - [API](docs/PROJECT_GUIDE.md#api)
-- [Deployment](docs/PROJECT_GUIDE.md#deployment)
+- [Deployment overview](docs/PROJECT_GUIDE.md#deployment) · [Lightsail setup](deploy/README.md#first-installation) · [Deploy a verified release](deploy/README.md#deploy-a-verified-release)
 
 ## Next steps
 
-- Optimize catalogue image loading and introduce appropriately sized thumbnails.
-- Refine interface designs and replace remaining sample portfolio content.
-- Further payment recovery, refunds and preparation for real payments.
-- Physical fulfilment workflows, order status notifications and automated off-host backups.
-- Assess multi-instance readiness and test load balancing locally before provisioning additional cloud infrastructure.
-- Add private file attachments to project inquiries for logos, artwork and visual references.
+- Configure and verify administrator notifications in production.
+- Prepare store terms, service agreements, privacy information and data retention procedures.
+- Finalize sales documentation, refund handling and operational requirements before enabling live payments.
+- Improve technical SEO, configure Google Search Console and address measured performance issues, including the initial bundle budget warning.
+- Update Figma designs and project documentation to match the deployed application.
+- Extend local multi-instance testing to load balancing and concurrent workloads before adding cloud infrastructure.
 
 [Detailed features and implementation notes](docs/PROJECT_GUIDE.md)
+
+## License
+
+Copyright © 2026 Angelika Pawluk. All rights reserved.
+
+Lilimi Studio is proprietary software made publicly available for portfolio presentation, recruitment and technical evaluation. You may download and run the application locally for personal, non-commercial technical evaluation.
+
+Commercial use, redistribution, modification and reuse in other projects require prior written permission, subject to applicable law and the GitHub Terms of Service. Third-party components remain subject to their own licenses.
+
+For licensing inquiries, contact [contact@lilimistudio.com](mailto:contact@lilimistudio.com).
+
+See [LICENSE](LICENSE) for details.

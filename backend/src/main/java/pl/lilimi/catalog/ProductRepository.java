@@ -1,6 +1,8 @@
 package pl.lilimi.catalog;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,8 +13,15 @@ import java.util.List;
 import java.util.Optional;
 
 
-
 public interface ProductRepository extends JpaRepository<Product, String> {
+
+  Page<Product> findAllByArchived(boolean archived, Pageable pageable);
+
+  @Query(value = "SELECT nextval('digital_product_code_seq')", nativeQuery = true)
+  long nextDigitalProductCodeNumber();
+
+  @Query(value = "SELECT nextval('physical_product_code_seq')", nativeQuery = true)
+  long nextPhysicalProductCodeNumber();
 
   List<Product> findAllByActiveTrueOrderByIdAsc();
 
@@ -47,14 +56,28 @@ public interface ProductRepository extends JpaRepository<Product, String> {
             'from' AS "priceType"
         FROM products p
         JOIN garment_variants v ON v.product_id = p.id
+        JOIN garment_stock stock ON stock.id = v.stock_id
         JOIN products pattern ON pattern.id = v.pattern_id
         WHERE p.active = TRUE
           AND p.product_type IN ('sweatshirt', 'tshirt')
           AND v.active = TRUE
+          AND stock.quantity > 0
           AND pattern.active = TRUE
           AND pattern.product_type = 'digital'
           AND p.id IN (:productIds)
         GROUP BY p.id
+
+        UNION ALL
+
+        SELECT p.id AS "productId",
+            (p.physical_configuration::jsonb ->> 'priceInGrosz')::integer AS "priceInGrosz",
+            'fixed' AS "priceType"
+        FROM products p
+        WHERE p.active = TRUE
+          AND p.product_type = 'physical'
+          AND p.stock_quantity > 0
+          AND (p.physical_configuration::jsonb ->> 'priceInGrosz')::integer > 0
+          AND p.id IN (:productIds)
         """, nativeQuery = true)
   List<ProductPriceView> findCatalogPrices(
     @Param("productIds") Collection<String> productIds
@@ -71,8 +94,12 @@ public interface ProductRepository extends JpaRepository<Product, String> {
             e.width_mm AS "widthMm",
             e.height_mm AS "heightMm",
             e.placement AS "placement",
-            v.price_in_grosz AS "priceInGrosz"
+            v.price_in_grosz AS "priceInGrosz",
+            (stock.quantity > 0) AS "available",
+        stock.composition_pl AS "compositionPl",
+        stock.composition_en AS "compositionEn"
         FROM garment_variants v
+        JOIN garment_stock stock ON stock.id = v.stock_id
         JOIN products p ON p.id = v.product_id
         JOIN products pattern ON pattern.id = v.pattern_id
         JOIN embroidery_options e
@@ -110,7 +137,7 @@ public interface ProductRepository extends JpaRepository<Product, String> {
   Optional<Product> findByIdAndActiveTrue(String id);
 
   @Query(value = """
-    SELECT v.price_in_grosz
+    SELECT v.*
     FROM garment_variants v
     JOIN products p ON p.id = v.product_id
     JOIN products pattern ON pattern.id = v.pattern_id
@@ -126,7 +153,7 @@ public interface ProductRepository extends JpaRepository<Product, String> {
       AND v.color = :color
       AND v.embroidery_option_id = :embroideryOptionId
     """, nativeQuery = true)
-  Optional<Integer> findActiveSweatshirtPrice(
+  Optional<GarmentVariant> findActiveSweatshirtVariant(
     @Param("productId") String productId,
     @Param("patternId") String patternId,
     @Param("fit") String fit,

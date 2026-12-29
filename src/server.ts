@@ -4,46 +4,80 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
-import express from 'express';
-import { join } from 'node:path';
+import express, { type Response as ExpressResponse } from 'express';
+import { basename, join } from 'node:path';
+import { secureHtmlResponse } from './html-security-response';
+import { createServerErrorPageHandler } from './server-error-page';
+import { getStaticAssetCacheControl } from './static-asset-cache';
+import { isHtmlFilePath, isStaticAssetPath } from './static-asset-path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
-
 const app = express();
 const angularApp = new AngularNodeAppEngine();
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+function sendFileNotFound(response: ExpressResponse): void {
+  response.status(404).setHeader('Cache-Control', 'no-store');
+  response.type('text/plain').send('Not Found');
+}
 
 /**
- * Serve static files from /browser
+ * Prevent direct access to HTML files that bypass per-response CSP processing.
  */
+app.use((req, res, next) => {
+  if (isHtmlFilePath(req.path)) {
+    sendFileNotFound(res);
+    return;
+  }
+
+  next();
+});
+
 app.use(
   express.static(browserDistFolder, {
-    maxAge: '1y',
     index: false,
     redirect: false,
+    setHeaders(response, filePath) {
+      response.setHeader('Cache-Control', getStaticAssetCacheControl(basename(filePath)));
+    },
   }),
 );
 
 /**
- * Handle all other requests by rendering the Angular application.
+ * Missing files (e.g. an old image address) get a plain 404 instead of a rendered page.
  */
 app.use((req, res, next) => {
-  angularApp
-    .handle(req)
-    .then((response) => (response ? writeResponseToNodeResponse(response, res) : next()))
-    .catch(next);
+  if (isStaticAssetPath(req.path)) {
+    sendFileNotFound(res);
+    return;
+  }
+
+  next();
 });
+
+/**
+ * Render Angular routes and apply a per-response CSP nonce to HTML documents.
+ */
+app.use(async (req, res, next) => {
+  try {
+    const response = await angularApp.handle(req);
+
+    if (!response) {
+      next();
+      return;
+    }
+
+    const securedResponse = await secureHtmlResponse(response);
+
+    await writeResponseToNodeResponse(securedResponse, res);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Rendering errors get the static 500 page instead of Express's default error text.
+ */
+app.use(createServerErrorPageHandler(join(browserDistFolder, 'errors/500.html')));
 
 /**
  * Start the server if this module is the main entry point, or it is ran via PM2.

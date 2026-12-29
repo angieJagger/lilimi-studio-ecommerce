@@ -1,8 +1,14 @@
 package pl.lilimi.order.application;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
+
 import org.springframework.stereotype.Component;
 import pl.lilimi.order.domain.Order;
 import pl.lilimi.order.domain.OrderItem;
+import pl.lilimi.shared.i18n.CustomerMessages;
+import pl.lilimi.shop.ShopProperties;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -12,6 +18,17 @@ import java.util.Objects;
 
 @Component
 public class OrderConfirmationMessageFactory {
+
+  private final CustomerMessages messages;
+  private final ShopProperties shopProperties;
+
+  public OrderConfirmationMessageFactory(
+    CustomerMessages messages,
+    ShopProperties shopProperties
+  ) {
+    this.messages = messages;
+    this.shopProperties = shopProperties;
+  }
 
   public OrderConfirmationMessage create(
     Order order,
@@ -27,31 +44,303 @@ public class OrderConfirmationMessageFactory {
       );
     }
 
-    boolean polish = "pl".equals(order.getLanguage());
+    String language = order.getLanguage();
+    boolean polish = "pl".equals(language);
     var text = new StringBuilder();
 
-    text.append(polish
-      ? "Dziękujemy za złożenie zamówienia w Lilimi Studio.\n\n"
-      : "Thank you for placing an order with Lilimi Studio.\n\n"
-    );
+    text.append(messages.text(
+      language,
+      "mail.order.received.thanks",
+      shopProperties.name()
+    )).append("\n\n");
 
     line(
       text,
-      polish ? "Numer zamówienia" : "Order reference",
+      messages.text(language, "mail.order.reference"),
       order.getId().toString()
     );
 
-    text.append(polish
-      ? "\nOtrzymaliśmy Twoje zamówienie. "
-      + "Ta wiadomość nie jest potwierdzeniem płatności.\n"
-      : "\nWe have received your order. "
-      + "This email is not a payment confirmation.\n"
+    text.append("\n")
+      .append(messages.text(
+        language,
+        "mail.order.received.notice"
+      ))
+      .append("\n");
+
+    appendOrderDetails(text, order, items, polish);
+
+    text.append("\n")
+      .append(shopProperties.name())
+      .append("\n");
+
+    return new OrderConfirmationMessage(
+      order.getContact().getEmail(),
+      messages.text(
+        language,
+        "mail.order.received.subject",
+        shopProperties.name(),
+        order.getId().toString()
+      ),
+      text.toString()
+    );
+  }
+
+  public OrderConfirmationMessage createPurchaseDocument(
+    Order order,
+    List<OrderItem> items,
+    Instant paidAt,
+    boolean sandbox,
+    String sellerDetails,
+    String footer
+  ) {
+    Objects.requireNonNull(order, "Order is required");
+    Objects.requireNonNull(items, "Order items are required");
+    Objects.requireNonNull(order.getId(), "Saved order is required");
+    Objects.requireNonNull(paidAt, "Payment date is required");
+
+    if (items.isEmpty()) {
+      throw new IllegalArgumentException(
+        "Order items must not be empty"
+      );
+    }
+
+    String language = order.getLanguage();
+    boolean polish = "pl".equals(language);
+
+    var text = new StringBuilder(
+      messages.text(language, "mail.purchase.title")
+    ).append("\n\n");
+
+    if (sandbox) {
+      text.append(messages.text(
+        language,
+        "mail.purchase.testMode"
+      )).append("\n\n");
+    }
+
+    detailLine(
+      text,
+      language,
+      "mail.order.reference",
+      order.getId().toString()
     );
 
-    text.append(polish
-      ? "\nPRODUKTY\n"
-      : "\nITEMS\n"
+    var dateFormat = DateTimeFormatter
+      .ofPattern("yyyy-MM-dd HH:mm:ss XXX")
+      .withZone(ZoneId.of("Europe/Warsaw"));
+
+    detailLine(
+      text,
+      language,
+      "mail.purchase.orderDate",
+      dateFormat.format(order.getCreatedAt())
     );
+
+    detailLine(
+      text,
+      language,
+      "mail.purchase.paymentDate",
+      dateFormat.format(paidAt)
+    );
+
+    detailLine(
+      text,
+      language,
+      "mail.purchase.paymentStatus",
+      messages.text(language, "mail.purchase.confirmed")
+    );
+
+    text.append("\n")
+      .append(messages.text(
+        language,
+        "mail.purchase.sellerHeading"
+      ))
+      .append("\n")
+      .append(sellerDetails)
+      .append("\n");
+
+    appendOrderDetails(text, order, items, polish);
+
+    if (footer != null && !footer.isBlank()) {
+      text.append("\n").append(footer).append("\n");
+    }
+
+    return new OrderConfirmationMessage(
+      order.getContact().getEmail(),
+      messages.text(
+        language,
+        "mail.purchase.subject",
+        shopProperties.name(),
+        order.getId().toString()
+      ),
+      text.toString()
+    );
+  }
+
+  public PurchaseDocumentData createPurchaseDocumentData(
+    Order order,
+    List<OrderItem> items,
+    Instant paidAt,
+    boolean sandbox,
+    String sellerDetails,
+    String footer,
+    String paymentMethod
+  ) {
+    Objects.requireNonNull(order.getId(), "Saved order is required");
+    Objects.requireNonNull(paidAt, "Payment date is required");
+
+    if (items.isEmpty()) {
+      throw new IllegalArgumentException("Order items must not be empty");
+    }
+
+    boolean polish = "pl".equals(order.getLanguage());
+    var zone = ZoneId.of("Europe/Warsaw");
+    var dateFormat = DateTimeFormatter
+      .ofPattern("yyyy-MM-dd HH:mm")
+      .withZone(zone);
+
+    var rows = items.stream().map(item -> {
+      var details = new java.util.ArrayList<String>();
+
+      if ("sweatshirt".equals(item.getKind())) {
+        addDocumentDetail(details,
+          polish ? "Wzór haftu" : "Embroidery pattern",
+          item.getPatternName());
+        addDocumentDetail(details,
+          polish ? "Krój" : "Fit",
+          translate(item.getFit(), polish));
+        addDocumentDetail(details,
+          polish ? "Rozmiar" : "Size",
+          item.getSize());
+        addDocumentDetail(details,
+          polish ? "Kolor" : "Colour",
+          translate(item.getColor(), polish));
+        addDocumentDetail(details,
+          polish ? "Haft" : "Embroidery",
+          translate(item.getEmbroideryOptionId(), polish));
+      }
+
+      addDocumentDetail(details,
+        polish ? "Wariant" : "Variant",
+        item.getPhysicalOptions());
+
+      return new PurchaseDocumentData.Item(
+        singleLine(item.getProductName()),
+        details,
+        item.getQuantity(),
+        item.getVatRate() == null ? "—" : money(
+          pl.lilimi.order.domain.VatAmounts.of(item.getUnitPriceInGrosz(), item.getVatRate()).net(), order, polish),
+        money(item.getLineTotalInGrosz(), order, polish),
+        item.getNetTotalInGrosz() == null ? "—" : money(item.getNetTotalInGrosz(), order, polish),
+        item.getVatRate() == null ? "—" : item.getVatRate() + "%",
+        item.getVatTotalInGrosz() == null ? "—" : money(item.getVatTotalInGrosz(), order, polish)
+      );
+    }).toList();
+
+    var documentRows = new java.util.ArrayList<>(rows);
+    var deliveryTaxes = pl.lilimi.order.domain.VatAmounts.delivery(order.getDeliveryPriceInGrosz(), items);
+    var taxGroups = new java.util.TreeMap<Integer, long[]>();
+    boolean taxKnown = items.stream().allMatch(item -> item.getVatRate() != null)
+      && (order.getDeliveryPriceInGrosz() == 0 || !deliveryTaxes.isEmpty());
+    if (taxKnown) {
+      for (var item : items) {
+        var group = taxGroups.computeIfAbsent(item.getVatRate(), ignored -> new long[3]);
+        group[0] = Math.addExact(group[0], item.getNetTotalInGrosz());
+        group[1] = Math.addExact(group[1], item.getVatTotalInGrosz());
+        group[2] = Math.addExact(group[2], item.getLineTotalInGrosz());
+      }
+      for (var tax : deliveryTaxes) {
+        var group = taxGroups.computeIfAbsent(tax.rate(), ignored -> new long[3]);
+        group[0] = Math.addExact(group[0], tax.net());
+        group[1] = Math.addExact(group[1], tax.vat());
+        group[2] = Math.addExact(group[2], tax.gross());
+        documentRows.add(new PurchaseDocumentData.Item(polish ? "Dostawa" : "Delivery", List.of(), 1,
+          money(tax.net(), order, polish), money(tax.gross(), order, polish),
+          money(tax.net(), order, polish), tax.rate() + "%", money(tax.vat(), order, polish)));
+      }
+    }
+    var taxes = taxGroups.entrySet().stream().map(entry -> new PurchaseDocumentData.TaxLine(
+      entry.getKey() + "%", money(entry.getValue()[0], order, polish),
+      money(entry.getValue()[1], order, polish), money(entry.getValue()[2], order, polish))).toList();
+    String netTotal = taxKnown ? money(taxGroups.values().stream()
+      .mapToLong(group -> group[0]).reduce(0L, Math::addExact), order, polish) : null;
+
+    var deliveryDetails = new java.util.ArrayList<String>();
+    var delivery = order.getDelivery();
+
+    if ("courier".equals(delivery.getKind())) {
+      addDocumentDetail(deliveryDetails,
+        polish ? "Przewoźnik" : "Courier",
+        translate(delivery.getMethodId(), polish));
+      addDocumentDetail(deliveryDetails,
+        polish ? "Adres" : "Address",
+        delivery.getAddressLine1());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Dodatkowe dane" : "Address details",
+        delivery.getAddressLine2());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Kod pocztowy" : "Postal code",
+        delivery.getPostalCode());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Miejscowość" : "City",
+        delivery.getCity());
+      addDocumentDetail(deliveryDetails,
+        polish ? "Kraj" : "Country",
+        delivery.getCountryCode());
+    } else {
+      deliveryDetails.add(polish
+        ? "Produkty cyfrowe — bez dostawy kurierskiej."
+        : "Digital products — no courier delivery.");
+    }
+
+    String documentNumber = "LILIMI/"
+      + paidAt.atZone(zone).getYear()
+      + "/" + order.getId();
+
+    return new PurchaseDocumentData(
+      polish,
+      sandbox,
+      documentNumber,
+      order.getId().toString(),
+      dateFormat.format(order.getCreatedAt()),
+      dateFormat.format(paidAt),
+      paymentMethod,
+      sellerDetails,
+      shopProperties.contactEmail(),
+      order.getContact().getFullName(),
+      order.getContact().getEmail(),
+      documentRows,
+      money(order.getSubtotalInGrosz(), order, polish),
+      money(order.getDeliveryPriceInGrosz(), order, polish),
+      money(order.getTotalInGrosz(), order, polish),
+      deliveryDetails,
+      footer,
+      netTotal,
+      taxes
+    );
+  }
+
+  private static void addDocumentDetail(
+    List<String> details,
+    String label,
+    String value
+  ) {
+    if (value != null && !value.isBlank()) {
+      details.add(label + ": " + singleLine(value));
+    }
+  }
+
+  private void appendOrderDetails(
+    StringBuilder text,
+    Order order,
+    List<OrderItem> items,
+    boolean polish
+  ) {
+    String language = order.getLanguage();
+
+    text.append("\n")
+      .append(messages.text(language, "order.items.heading"))
+      .append("\n");
 
     for (var item : items) {
       text.append("\n")
@@ -61,172 +350,87 @@ public class OrderConfirmationMessageFactory {
         .append("\n");
 
       if ("sweatshirt".equals(item.getKind())) {
-        line(
-          text,
-          polish ? "Wzór haftu" : "Embroidery pattern",
-          item.getPatternName()
-        );
-
-        line(
-          text,
-          polish ? "Krój" : "Fit",
-          translate(item.getFit(), polish)
-        );
-
-        line(
-          text,
-          polish ? "Rozmiar" : "Size",
-          item.getSize()
-        );
-
-        line(
-          text,
-          polish ? "Kolor" : "Colour",
-          translate(item.getColor(), polish)
-        );
-
-        line(
-          text,
-          polish ? "Haft" : "Embroidery",
-          translate(item.getEmbroideryOptionId(), polish)
-        );
+        detailLine(text, language, "order.item.pattern",
+          item.getPatternName());
+        detailLine(text, language, "order.item.fit",
+          translate(item.getFit(), polish));
+        detailLine(text, language, "order.item.size",
+          item.getSize());
+        detailLine(text, language, "order.item.color",
+          translate(item.getColor(), polish));
+        detailLine(text, language, "order.item.embroidery",
+          translate(item.getEmbroideryOptionId(), polish));
       }
 
-      line(
-        text,
-        polish ? "Liczba sztuk" : "Quantity",
-        Integer.toString(item.getQuantity())
-      );
-
-      line(
-        text,
-        polish ? "Cena za sztukę" : "Unit price",
-        money(item.getUnitPriceInGrosz(), order, polish)
-      );
-
-      line(
-        text,
-        polish ? "Wartość pozycji" : "Item total",
-        money(item.getLineTotalInGrosz(), order, polish)
-      );
+      detailLine(text, language, "order.item.variant",
+        item.getPhysicalOptions());
+      detailLine(text, language, "order.item.quantity",
+        Integer.toString(item.getQuantity()));
+      detailLine(text, language, "order.item.unitPrice",
+        money(item.getUnitPriceInGrosz(), order, polish));
+      detailLine(text, language, "order.item.total",
+        money(item.getLineTotalInGrosz(), order, polish));
     }
 
-    text.append(polish
-      ? "\nPODSUMOWANIE\n"
-      : "\nSUMMARY\n"
-    );
+    text.append("\n")
+      .append(messages.text(language, "order.summary.heading"))
+      .append("\n");
 
-    line(
-      text,
-      polish ? "Produkty" : "Items",
-      money(order.getSubtotalInGrosz(), order, polish)
-    );
+    detailLine(text, language, "order.summary.items",
+      money(order.getSubtotalInGrosz(), order, polish));
+    detailLine(text, language, "order.summary.delivery",
+      money(order.getDeliveryPriceInGrosz(), order, polish));
+    detailLine(text, language, "order.summary.total",
+      money(order.getTotalInGrosz(), order, polish));
 
-    line(
-      text,
-      polish ? "Dostawa" : "Delivery",
-      money(order.getDeliveryPriceInGrosz(), order, polish)
-    );
-
-    line(
-      text,
-      polish ? "Razem" : "Total",
-      money(order.getTotalInGrosz(), order, polish)
-    );
-
-    text.append(polish
-      ? "\nDANE KONTAKTOWE\n"
-      : "\nCONTACT DETAILS\n"
-    );
+    text.append("\n")
+      .append(messages.text(language, "order.contact.heading"))
+      .append("\n");
 
     var contact = order.getContact();
 
-    line(
-      text,
-      polish ? "Imię i nazwisko" : "Full name",
-      contact.getFullName()
-    );
-
-    line(text, "Email", contact.getEmail());
-
-    line(
-      text,
-      polish ? "Telefon" : "Phone",
-      contact.getPhone()
-    );
+    detailLine(text, language, "order.contact.name",
+      contact.getFullName());
+    detailLine(text, language, "order.contact.email",
+      contact.getEmail());
+    detailLine(text, language, "order.contact.phone",
+      contact.getPhone());
 
     var delivery = order.getDelivery();
 
     if ("courier".equals(delivery.getKind())) {
-      text.append(polish
-        ? "\nDOSTAWA KURIEREM\n"
-        : "\nCOURIER DELIVERY\n"
-      );
+      text.append("\n")
+        .append(messages.text(language, "order.delivery.heading"))
+        .append("\n");
 
-      line(
-        text,
-        polish ? "Przewoźnik" : "Courier",
-        translate(delivery.getMethodId(), polish)
-      );
-
-      line(
-        text,
-        polish ? "Adres" : "Address",
-        delivery.getAddressLine1()
-      );
-
-      line(
-        text,
-        polish ? "Dodatkowe dane adresowe" : "Address details",
-        delivery.getAddressLine2()
-      );
-
-      line(
-        text,
-        polish ? "Kod pocztowy" : "Postal code",
-        delivery.getPostalCode()
-      );
-
-      line(
-        text,
-        polish ? "Miejscowość" : "City",
-        delivery.getCity()
-      );
-
-      line(
-        text,
-        polish ? "Kraj" : "Country",
+      detailLine(text, language, "order.delivery.courier",
+        translate(delivery.getMethodId(), polish));
+      detailLine(text, language, "order.delivery.address",
+        delivery.getAddressLine1());
+      detailLine(text, language, "order.delivery.addressDetails",
+        delivery.getAddressLine2());
+      detailLine(text, language, "order.delivery.postalCode",
+        delivery.getPostalCode());
+      detailLine(text, language, "order.delivery.city",
+        delivery.getCity());
+      detailLine(text, language, "order.delivery.country",
         "PL".equals(delivery.getCountryCode())
-          ? (polish ? "Polska" : "Poland")
-          : delivery.getCountryCode()
-      );
+          ? messages.text(language, "order.delivery.poland")
+          : delivery.getCountryCode());
     } else {
-      text.append(polish
-        ? "\nZamówienie zawiera wyłącznie produkty cyfrowe "
-        + "i nie wymaga dostawy kurierskiej.\n"
-        : "\nThis order contains only digital products "
-        + "and does not require courier delivery.\n"
-      );
+      text.append("\n")
+        .append(messages.text(language, "order.delivery.digitalOnly"))
+        .append("\n");
     }
+  }
 
-    text.append(polish
-      ? "\nLilimi Studio działa obecnie w wersji demonstracyjnej. "
-      + "Nie pobrano płatności. Realizacja zamówień i automatyczne "
-      + "udostępnianie zakupionych plików nie są jeszcze dostępne.\n"
-      : "\nLilimi Studio is currently a demonstration application. "
-      + "No payment has been collected. Order fulfilment and "
-      + "automatic delivery of purchased files are not yet available.\n"
-    );
-
-    text.append("\nLilimi Studio\n");
-
-    return new OrderConfirmationMessage(
-      contact.getEmail(),
-      polish
-        ? "Lilimi Studio — przyjęliśmy zamówienie " + order.getId()
-        : "Lilimi Studio — order received " + order.getId(),
-      text.toString()
-    );
+  private void detailLine(
+    StringBuilder text,
+    String language,
+    String key,
+    String value
+  ) {
+    line(text, messages.text(language, key), value);
   }
 
   private static void line(
@@ -266,28 +470,75 @@ public class OrderConfirmationMessageFactory {
       + " " + order.getCurrency();
   }
 
-  private static String translate(String value, boolean polish) {
+  private String translate(String value, boolean polish) {
     if (value == null) {
       return null;
     }
 
-    return switch (value) {
-      case "women" -> polish ? "Damski" : "Women's";
-      case "men" -> polish ? "Męski" : "Men's";
-      case "children" -> polish ? "Dziecięcy" : "Children's";
-      case "black" -> polish ? "Czarny" : "Black";
-      case "white" -> polish ? "Biały" : "White";
-      case "navy" -> polish ? "Granatowy" : "Navy";
-      case "grey", "gray" -> polish ? "Szary" : "Grey";
-      case "beige" -> polish ? "Beżowy" : "Beige";
-      case "small-front" ->
-        polish ? "Mały haft z przodu" : "Small front embroidery";
-      case "large-back" ->
-        polish ? "Duży haft z tyłu" : "Large back embroidery";
-      case "dhl-courier" -> "DHL";
-      case "dpd-courier" -> "DPD";
-      case "inpost-courier" -> "InPost";
-      default -> value;
+    String key = switch (value) {
+      case "women" -> "variant.fit.women";
+      case "men" -> "variant.fit.men";
+      case "children" -> "variant.fit.children";
+
+      case "black" -> "variant.color.black";
+      case "white" -> "variant.color.white";
+      case "navy" -> "variant.color.navy";
+      case "grey", "gray" -> "variant.color.grey";
+      case "beige" -> "variant.color.beige";
+
+      case "small-front" -> "variant.embroidery.smallFront";
+      case "large-back" -> "variant.embroidery.largeBack";
+
+      case "dhl-courier" -> "delivery.method.dhl";
+      case "dpd-courier" -> "delivery.method.dpd";
+      case "inpost-courier" -> "delivery.method.inpost";
+
+      default -> null;
     };
+
+    return key == null
+      ? value
+      : messages.text(polish ? "pl" : "en", key);
+  }
+
+  public OrderConfirmationMessage createPurchaseEmail(
+    Order order,
+    List<OrderItem> items,
+    Instant paidAt,
+    boolean sandbox,
+    String sellerDetails,
+    String footer,
+    String paymentMethod,
+    String downloadSection
+  ) {
+    var confirmation = createPurchaseDocument(
+      order,
+      items,
+      paidAt,
+      sandbox,
+      sellerDetails,
+      footer
+    );
+
+    var text = new StringBuilder(confirmation.text());
+
+    detailLine(
+      text,
+      order.getLanguage(),
+      "mail.purchase.paymentMethod",
+      paymentMethod
+    );
+
+    if (downloadSection != null && !downloadSection.isBlank()) {
+      text.append("\n")
+        .append(downloadSection)
+        .append("\n");
+    }
+
+    return new OrderConfirmationMessage(
+      confirmation.recipient(),
+      confirmation.subject(),
+      text.toString()
+    );
   }
 }

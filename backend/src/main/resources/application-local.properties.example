@@ -29,3 +29,27 @@ lilimi.payments.stripe.webhook-secret=
 
 springdoc.api-docs.enabled=true
 springdoc.swagger-ui.enabled=true
+
+# Turnstile (optional)
+# Keep disabled until the frontend and backend integration is configured.
+# Never commit a real secret key.
+lilimi.security.turnstile.enabled=false
+lilimi.security.turnstile.site-key=
+lilimi.security.turnstile.secret-key=
+lilimi.security.turnstile.allowed-hostnames=localhost,127.0.0.1
+
+# Administrator notifications
+lilimi.notifications.admin.telegram.enabled=false
+lilimi.notifications.admin.telegram.bot-token=
+lilimi.notifications.admin.telegram.chat-id=
+
+lilimi.notifications.admin.email.enabled=false
+lilimi.notifications.admin.email.recipient=
+
+lilimi.notifications.admin.worker.enabled=false
+
+# Purchase PDF worker (local Mailpit preview)
+lilimi.mail.purchase-document.enabled=true
+lilimi.purchase-document.seller-details=Lilimi Studio
+lilimi.purchase-document.footer-pl=
+lilimi.purchase-document.footer-en=

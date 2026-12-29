@@ -2,6 +2,16 @@
   <a [routerLink]="['/', transloco.getActiveLang(), 'admin', 'orders']" routerLinkActive="is-active"
     ariaCurrentWhenActive="page">
     {{ 'adminNavigation.orders' | transloco }}
+
+    @if (unreadCounts(); as counts) {
+    @if (counts.orders > 0) {
+    <span class="admin-navigation__badge" [attr.aria-label]="
+            'adminNavigation.unreadOrders' | transloco: { count: counts.orders }
+          ">
+      {{ counts.orders }}
+    </span>
+    }
+    }
   </a>
 
   <a [routerLink]="['/', transloco.getActiveLang(), 'admin', 'products']" routerLinkActive="is-active"
@@ -12,6 +22,16 @@
   <a [routerLink]="['/', transloco.getActiveLang(), 'admin', 'inquiries']" routerLinkActive="is-active"
     ariaCurrentWhenActive="page">
     {{ 'adminNavigation.inquiries' | transloco }}
+
+    @if (unreadCounts(); as counts) {
+    @if (counts.inquiries > 0) {
+    <span class="admin-navigation__badge" [attr.aria-label]="
+            'adminNavigation.unreadInquiries' | transloco: { count: counts.inquiries }
+          ">
+      {{ counts.inquiries }}
+    </span>
+    }
+    }
   </a>
 </nav>
 

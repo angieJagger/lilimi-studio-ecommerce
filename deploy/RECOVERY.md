@@ -18,7 +18,9 @@ A deployment creates:
 
 The backend is stopped while the database and media backups are created.
 Use database and media backups with the same timestamp when restoring
-a complete recovery point. Backups remain on the application server.
+a complete recovery point. After a successful deployment, the workflow keeps
+the ten newest complete pre-deployment sets. Incomplete sets and off-host
+snapshots are outside this rotation.
 
 The deployment updates `.env` with the selected image tag only after
 the deployment checks succeed.
@@ -26,6 +28,70 @@ the deployment checks succeed.
 A failed deployment does not automatically roll back containers.
 After failure, running images may differ from `IMAGE_TAG` in `.env`.
 Always inspect both.
+
+## Off-host backup and restore check
+
+Run from the repository root with Python 3.12 or newer and Docker Desktop running.
+The SSH host must already have a verified entry in `known_hosts`.
+
+```powershell
+python deploy/backup_offhost.py create --host ubuntu@63.187.141.108 --check
+```
+
+The default destination is `D:/angelika/kopie-zapasowe/Lilimi`.
+Each timestamped folder contains a database dump, media archive, image versions
+and SHA-256 checksums. The script briefly stops the backend for a consistent
+snapshot and waits for it to become healthy before downloading.
+
+The off-host copy excludes `.env`. Keep credentials separately in your secure
+configuration storage. Backup folders contain private customer data and are
+restricted to the current Windows user.
+
+The restore check uses a temporary PostgreSQL container with no network or
+published ports. It restores the database and media, verifies stored ZIP hashes,
+media sizes and order-to-package references, then removes its temporary resources.
+Results are recorded in `restore-check.json`. Application smoke tests are a
+separate check after a real recovery.
+
+An existing copy can be checked again with the following command.
+
+```powershell
+python deploy/backup_offhost.py check "D:/angelika/kopie-zapasowe/Lilimi/<snapshot>"
+```
+
+These commands create manual recovery points. Run a fresh copy after important
+data changes and before a risky deployment.
+
+## MFA encryption key recovery
+
+The off-host database backup does not include the MFA encryption key.
+
+Maintain a separate, protected backup of
+`LILIMI_SECURITY_MFA_ENCRYPTION_KEY` in secure credential storage.
+
+### Before restoring a deployment
+
+1. Retrieve the encryption key associated with the database backup.
+2. Configure it in the deployment environment.
+3. Confirm that the backend receives the required configuration.
+4. Restore the database using the documented recovery procedure.
+5. Verify administrator authentication using an existing TOTP enrollment.
+
+A successful database restore or application health check does not
+confirm that previously encrypted MFA secrets can be decrypted.
+
+### Key loss
+
+Generating a replacement key does not recover existing encrypted
+TOTP secrets.
+
+If the original key is unavailable, follow a separately authorized
+administrator account recovery and MFA re-enrollment procedure.
+
+Do not disable authentication controls as a routine recovery measure.
+
+See [Authentication and request security](LOGIN_SECURITY.md)
+for encryption key requirements.
 
 ## Inspect the current state
 

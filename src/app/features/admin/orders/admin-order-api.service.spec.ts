@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { API_BASE_URL } from '../../../core/api/api-base-url';
 import { AdminOrderApiService } from './admin-order-api.service';
+import { AdminUnreadCountApiService } from '../layout/admin-unread-count-api.service';
 import type { AdminOrderDetails, AdminOrderPage } from './admin-order.model';
 
 describe('AdminOrderApiService', () => {
@@ -379,4 +380,41 @@ describe('AdminOrderApiService', () => {
     expect(receivedError?.status).toBe(503);
     http.expectNone(url);
   });
+
+  it.each([204, 500])(
+    'should notify count changes only after a successful order read (HTTP %s)',
+    (status) => {
+      const unreadCounts = TestBed.inject(AdminUnreadCountApiService);
+      const notify = vi.spyOn(unreadCounts, 'notifyCountsChanged');
+      const failed = vi.fn();
+
+      service.markRead(updatedOrder.id).subscribe({
+        error: failed,
+      });
+
+      http.expectOne('/api/auth/csrf').flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+
+      const request = http.expectOne(`/api/admin/orders/${updatedOrder.id}/read`);
+
+      expect(notify).not.toHaveBeenCalled();
+
+      request.flush(null, {
+        status,
+        statusText: status === 204 ? 'No Content' : 'Internal Server Error',
+      });
+
+      if (status === 204) {
+        expect(notify).toHaveBeenCalledOnce();
+        expect(failed).not.toHaveBeenCalled();
+      } else {
+        expect(notify).not.toHaveBeenCalled();
+        expect(failed).toHaveBeenCalledOnce();
+      }
+
+      notify.mockRestore();
+    },
+  );
 });

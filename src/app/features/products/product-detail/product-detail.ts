@@ -1,5 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { ProductGallery } from './product-gallery';
@@ -12,6 +12,7 @@ import {
   catchError,
   combineLatest,
   distinctUntilChanged,
+  finalize,
   map,
   of,
   startWith,
@@ -21,6 +22,8 @@ import {
 import { ProductApiService } from '../product-api.service';
 import { mapApiProductToProduct } from '../product-api.mapper';
 import type { Product } from '../product.model';
+import { productDetailFields } from '../product-details.model';
+import { injectErrorResponse } from '../../errors/error-response';
 
 type ProductDetailState =
   | { status: 'loading' }
@@ -35,9 +38,22 @@ type ProductDetailState =
   templateUrl: './product-detail.html',
 })
 export class ProductDetail {
+  protected readonly hasCustomFileFormats = computed(() =>
+    this.additionalDetails().some((detail) => detail.key === 'fileFormats'),
+  );
+  protected readonly additionalDetails = computed(() => {
+    const product = this.product();
+    if (!product) return [];
+    const language = this.language();
+    return productDetailFields(product.category === 'embroidery-patterns').flatMap((field) => {
+      const value = product.details?.entries.find((entry) => entry.key === field.key)?.[language]?.trim();
+      return value ? [{ key: field.key, label: field[language], value }] : [];
+    });
+  });
   private readonly route = inject(ActivatedRoute);
   private readonly transloco = inject(TranslocoService);
   private readonly cart = inject(CartService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly productApi = inject(ProductApiService);
   private readonly reloadRequests = new Subject<void>();
@@ -74,6 +90,21 @@ export class ProductDetail {
     { initialValue: { status: 'loading' } as ProductDetailState },
   );
 
+  private readonly errorResponse = injectErrorResponse();
+  // A missing product answers with HTTP 404; an unavailable backend with 503, so search
+  // engines retry later instead of dropping the product. Both stay out of search results.
+  private readonly errorStatus = effect(() => {
+    const status = this.detailState().status;
+
+    if (status === 'not-found') {
+      this.errorResponse.mark(404);
+    } else if (status === 'error') {
+      this.errorResponse.mark(503);
+    } else {
+      this.errorResponse.clear();
+    }
+  });
+
   private readonly activeLanguage = toSignal(this.transloco.langChanges$, {
     initialValue: this.transloco.getActiveLang(),
   });
@@ -97,6 +128,76 @@ export class ProductDetail {
 
     return product ? this.cart.patterns().some((item) => item.id === product.id) : false;
   });
+
+  protected readonly cartReady = () => this.cart.isReady();
+
+  protected readonly physicalFeedback = linkedSignal({
+    source: () => this.product()?.id,
+    computation: (): { key: string; max?: number } | null => null,
+  });
+  protected readonly isCheckingPhysicalStock = signal(false);
+
+  protected addPhysical(event: SubmitEvent, form: HTMLFormElement): void {
+    event.preventDefault();
+    const product = this.product();
+    if (
+      product?.category !== 'embroidered-products' ||
+      product.productType !== 'physical' ||
+      !this.cartReady() ||
+      this.isCheckingPhysicalStock()
+    ) {
+      return;
+    }
+
+    const options = Object.fromEntries(
+      Array.from(new FormData(form), ([name, value]) => [name, String(value)]),
+    );
+    // Options share a single stock count for this product.
+    const quantityInCart = () =>
+      this.cart.physicalItems()
+        .filter((item) => item.productId === product.id)
+        .reduce((total, item) => total + item.quantity, 0);
+
+    const requested = quantityInCart() + 1;
+    this.physicalFeedback.set(null);
+    this.isCheckingPhysicalStock.set(true);
+    this.productApi.checkQuantity(product.slug, requested).pipe(
+      timeout(10_000),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.isCheckingPhysicalStock.set(false)),
+    ).subscribe({
+      next: (limit) => {
+        if (this.product() !== product) return;
+
+        if (limit) {
+          this.physicalFeedback.set({
+            key: limit.maxQuantity === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit',
+            max: limit.maxQuantity,
+          });
+          return;
+        }
+
+        if (quantityInCart() + 1 > requested) {
+          this.physicalFeedback.set({ key: 'cart.stockCheckFailed' });
+          return;
+        }
+
+        const added = this.cart.addPhysical(product, options);
+        this.physicalFeedback.set({
+          key: added ? 'productDetail.physicalAdded' : 'productDetail.physicalAddFailed',
+        });
+      },
+      error: (error: unknown) => {
+        if (this.product() !== product) return;
+
+        this.physicalFeedback.set({
+          key: error instanceof HttpErrorResponse && error.status === 404
+            ? 'cart.stockUnavailable'
+            : 'cart.stockCheckFailed',
+        });
+      },
+    });
+  }
 
   protected addToCart(): void {
     const product = this.product();

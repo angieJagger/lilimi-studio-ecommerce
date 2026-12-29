@@ -1,46 +1,4 @@
-<section class="hero">
-  <div class="container hero__container">
-    <div class="hero__copy">
-      <p class="hero__eyebrow">
-        {{ 'home.hero.eyebrow' | transloco }}
-      </p>
-
-      <h1 class="heading-1">{{ 'home.hero.lead' | transloco }}<br><span>{{ 'home.hero.highlight' | transloco }}</span><br>{{ 'home.hero.closing' | transloco }}</h1>
-
-      <p class="hero__description">
-        {{ 'home.hero.description' | transloco }}
-      </p>
-
-      <div class="hero__actions">
-        <a
-          #projectButton class="button button--primary hero__spotlight"
-          (pointermove)="moveSpotlight($event, projectButton)"
-          [routerLink]="['/', transloco.getActiveLang(), 'project-inquiry']"
-        >
-          {{ 'home.hero.requestProject' | transloco }}
-        </a>
-
-        <a
-          class="button button--secondary"
-          [routerLink]="['/', transloco.getActiveLang(), 'services']"
-        >
-          {{ 'home.hero.viewOffer' | transloco }}
-        </a>
-      </div>
-    </div>
-
-    <div class="hero__media">
-      <img
-        class="hero__image"
-        src="/images/lilimi-animacja.svg"
-        width="1150"
-        height="570"
-        alt=""
-        fetchpriority="high"
-      />
-    </div>
-  </div>
-</section>
+<app-home-hero />
 
 <section class="offer" id="offer" aria-labelledby="offer-title">
   <div class="container">
@@ -49,18 +7,65 @@
       {{ 'studioServices.homeTitle' | transloco }}
     </h2>
     <ol class="offer__grid">
-      @for (item of primaryServices; track item.id; let index = $index) {
-        <li [class.offer__wide]="item.id === 'maintenance'">
-          <a class="offer-card"
-            [routerLink]="['/', transloco.getActiveLang(), 'services']"
-            [fragment]="'service-' + item.id">
-            <span class="offer-card__number" aria-hidden="true">{{ index + 1 }}</span>
-            <h3 class="offer-card__title">
-              {{ 'studioServices.items.' + item.id + '.title' | transloco }}
-            </h3>
-            <p class="offer-card__description">
-              {{ 'studioServices.items.' + item.id + '.description' | transloco }}
-            </p>
+      @for (card of serviceCards; track card.id) {
+        <li [class]="'offer__item offer__item--' + card.id">
+          <a
+            class="offer-card"
+            [routerLink]="['/', language(), 'services']"
+            [fragment]="'service-' + card.section"
+          >
+            <div class="offer-card__copy">
+              <h3 class="offer-card__title">
+                {{ 'studioServices.homeCards.' + card.id + '.title' | transloco }}
+              </h3>
+              <p class="offer-card__description">
+                {{ 'studioServices.homeCards.' + card.id + '.description' | transloco }}
+              </p>
+              <span class="offer-card__action">{{ 'studioServices.homeAction' | transloco }}</span>
+            </div>
+            <!-- Decorative interface fragments: hidden from assistive technology. -->
+            <div class="offer-card__preview" aria-hidden="true">
+              @switch (card.id) {
+                @case ('websites') {
+                  <div class="offer-browser">
+                    <div class="offer-browser__bar">
+                      <span class="offer-browser__dots"></span>
+                      <span class="offer-browser__address">lilimistudio.com</span>
+                    </div>
+                    <div class="offer-browser__page">
+                      <p class="offer-browser__headline">
+                        <span>{{ 'home.hero.lead' | transloco }}</span>
+                        <span>{{ 'home.hero.highlight' | transloco }}</span>
+                        <span>{{ 'home.hero.closing' | transloco }}</span>
+                      </p>
+                      <span class="offer-browser__action">
+                        {{ 'home.hero.requestProject' | transloco }}
+                      </span>
+                    </div>
+                  </div>
+                }
+                @case ('stores') {
+                  <div class="offer-order">
+                    <span class="offer-order__label">
+                      {{ 'studioServices.homePreview.order.label' | transloco }}
+                    </span>
+                    <span class="offer-order__amount">
+                      {{ 'studioServices.homePreview.order.amount' | transloco }}
+                    </span>
+                    <span class="offer-status">
+                      {{ 'studioServices.homePreview.order.status' | transloco }}
+                    </span>
+                  </div>
+                }
+                @default {
+                  @for (step of previewSteps[card.id]; track step) {
+                    <span class="offer-status">
+                      {{ 'studioServices.homePreview.' + card.id + '.' + step | transloco }}
+                    </span>
+                  }
+                }
+              }
+            </div>
           </a>
         </li>
       }
@@ -70,8 +75,6 @@
       <ul class="studio-extras__grid">
         @for (item of additionalServices; track item.id) {
           <li class="studio-extras__card">
-            <h4>{{ 'studioServices.items.' + item.id + '.title' | transloco }}</h4>
-            <p>{{ 'studioServices.items.' + item.id + '.description' | transloco }}</p>
             <a
               [routerLink]="['/', transloco.getActiveLang(), 'project-inquiry']"
               [queryParams]="{ projectType: item.projectType }"
@@ -118,7 +121,10 @@
           {{ 'home.featured.title' | transloco }}
         </h2>
 
-        <a class="button button--secondary featured__view-all" [routerLink]="['/', language(), 'products']">
+        <a
+          class="button button--secondary featured__view-all"
+          [routerLink]="['/', language(), 'products']"
+        >
           {{ 'home.featured.viewAll' | transloco }}
         </a>
       </div>
@@ -153,6 +159,8 @@
               "
               [priceInGrosz]="product.priceInGrosz"
               [pricePrefix]="product.priceType === 'from' ? ('products.priceFrom' | transloco) : ''"
+              [digital]="product.category === 'embroidery-patterns'"
+              [fileFormats]="product.category === 'embroidery-patterns' ? product.fileFormats : []"
               [locale]="language()"
             ></app-product-card>
           </a>
@@ -168,10 +176,6 @@
   <div class="container">
     <div class="custom-order__panel">
       <div class="custom-order__copy">
-        <p class="custom-order__eyebrow">
-          {{ 'home.customOrder.eyebrow' | transloco }}
-        </p>
-
         <h2 id="custom-order-title" class="heading-2">
           {{ 'home.customOrder.title' | transloco }}
         </h2>

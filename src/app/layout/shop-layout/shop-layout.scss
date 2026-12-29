@@ -14,3 +14,17 @@ app-header,
 app-footer {
   flex-shrink: 0;
 }
+// Let the home page and the error page fill the available height without a gap above the footer.
+:host-context(body:has(app-home, app-error-page)) main {
+  display: flex;
+  flex-direction: column;
+}
+
+.shop-demo-notice {
+  padding-block: 0.75rem;
+  background: #ede8f7;
+  color: #30243f;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+}

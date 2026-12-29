@@ -120,7 +120,7 @@ describe('PaymentResult', () => {
 
     advance(3000);
 
-    expect(output()).toContain('Płatność testowa została potwierdzona');
+    expect(output()).toContain('Płatność została potwierdzona');
     expect(button()).toBeNull();
 
     advance(30000);
@@ -139,7 +139,7 @@ describe('PaymentResult', () => {
     advance();
 
     expect(output()).toContain('Płatność nie została jeszcze potwierdzona');
-    expect(output()).not.toContain('Płatność testowa została potwierdzona');
+    expect(output()).not.toContain('Płatność została potwierdzona');
   });
 
   it('should reject a missing or malformed attempt identifier', () => {
@@ -188,7 +188,7 @@ describe('PaymentResult', () => {
     advance();
 
     expect(alert()).toBe('');
-    expect(output()).toContain('Płatność testowa została potwierdzona');
+    expect(output()).toContain('Płatność została potwierdzona');
     expect(api.getStatus).toHaveBeenCalledTimes(2);
   });
 
@@ -217,7 +217,7 @@ describe('PaymentResult', () => {
     response.complete();
     fixture.detectChanges();
 
-    expect(output()).toContain('Płatność testowa została potwierdzona');
+    expect(output()).toContain('Płatność została potwierdzona');
   });
 
   it('should stop polling when the page is destroyed', () => {

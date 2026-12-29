@@ -157,7 +157,7 @@
 
   &:has(input:checked) {
     border-color: var(--border-brand);
-    background-color: var(--surface-brand-soft);
+    background-color: var(--surface-default);
   }
 }
 

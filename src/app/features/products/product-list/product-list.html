@@ -146,6 +146,8 @@
                 [pricePrefix]="
                   product.priceType === 'from' ? ('products.priceFrom' | transloco) : ''
                 "
+                [digital]="product.productType === 'digital'"
+                [fileFormats]="product.productType === 'digital' ? product.fileFormats : []"
                 [locale]="language()"
               ></app-product-card
             ></a>

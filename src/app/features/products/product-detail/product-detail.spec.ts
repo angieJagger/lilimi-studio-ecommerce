@@ -1,4 +1,6 @@
+import { RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Meta } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
@@ -9,10 +11,13 @@ import { of, throwError } from 'rxjs';
 import { ProductApiService } from '../product-api.service';
 import type { ProductApiResponse } from '../product-api.model';
 import { vi } from 'vitest';
+import { CartService } from '../../cart/cart.service';
 import { provideProductCatalogTesting } from '../../../testing/product-catalog-testing';
+import { testSweatshirtVariants } from '../../../testing/sweatshirt-variants-testing';
 
 describe('ProductDetail', () => {
   let harness: RouterTestingHarness;
+  let responseInit: ResponseInit;
 
     const apiProducts: readonly ProductApiResponse[] = [
       {
@@ -66,9 +71,12 @@ describe('ProductDetail', () => {
       };
 
   beforeEach(async () => {
+    responseInit = {};
+
     await TestBed.configureTestingModule({
       imports: [ProductDetail, getTranslocoTestingModule()],
       providers: [
+        { provide: RESPONSE_INIT, useValue: responseInit },
         provideRouter([
           {
             path: 'pl/products/:slug',
@@ -79,7 +87,13 @@ describe('ProductDetail', () => {
           provide: ProductApiService,
           useValue: {
             getProducts: () => of([...apiProducts, relatedPattern]),
+            getVariants: vi.fn(() => of(testSweatshirtVariants)),
+            checkQuantity: vi.fn(() => of(null)),
             getProduct: (slug: string) => {
+              if (slug === 'backend-down') {
+                return throwError(() => new HttpErrorResponse({ status: 0 }));
+              }
+
               const product = apiProducts.find((item) => item.slug === slug);
 
               return product
@@ -109,6 +123,58 @@ describe('ProductDetail', () => {
     expect(element.querySelector('h1')?.textContent).toContain('Wzór haftu „Leśny smok”');
   });
 
+  it('should load the configurator for a sweatshirt with a different slug', async () => {
+    const api = TestBed.inject(ProductApiService);
+    const sweatshirt: ProductApiResponse = {
+      ...apiProducts[1]!,
+      id: 'embroidered-004',
+      slug: 'another-sweatshirt',
+      productType: 'sweatshirt',
+    };
+
+    vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(sweatshirt));
+
+    await harness.navigateByUrl('/pl/products/another-sweatshirt', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(harness.routeNativeElement?.querySelector('app-sweatshirt-configurator')).not.toBeNull();
+    expect(api.getVariants).toHaveBeenCalledExactlyOnceWith(sweatshirt.slug);
+  });
+
+  it('should enforce shared stock when adding different options to the cart', async () => {
+    const api = TestBed.inject(ProductApiService);
+    const cart = TestBed.inject(CartService);
+    const keyring: ProductApiResponse = {
+      ...apiProducts[1]!,
+      id: 'stock-test-keyring',
+      slug: 'stock-test-keyring',
+      productType: 'physical',
+      priceType: 'fixed',
+      variantAttributes: [{ name: 'Color', values: ['Green', 'Black'] }],
+    };
+    vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(keyring));
+    const checkQuantity = vi.mocked(api.checkQuantity)
+      .mockReturnValueOnce(of(null))
+      .mockReturnValueOnce(of({ maxQuantity: 1 }));
+
+    await harness.navigateByUrl('/pl/products/stock-test-keyring', ProductDetail);
+    await harness.fixture.whenStable();
+
+    const form = harness.routeNativeElement!.querySelector('form')!;
+    const select = form.querySelector('select')!;
+    select.value = 'Green';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    select.value = 'Black';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    expect(checkQuantity.mock.calls).toEqual([[keyring.slug, 1], [keyring.slug, 2]]);
+    const items = cart.physicalItems().filter((item) => item.productId === keyring.id);
+    expect(items).toMatchObject([{ options: { Color: 'Green' }, quantity: 1 }]);
+    expect(form.querySelector('output')?.textContent).toContain('maksymalnie 1');
+    cart.clear();
+  });
+
   it('should update the product when the slug changes', async () => {
     await harness.navigateByUrl('/pl/products/forest-dragon', ProductDetail);
 
@@ -131,6 +197,31 @@ describe('ProductDetail', () => {
     expect(element.querySelector('.product-detail__overview')).toBeNull();
 
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/pl/products');
+  });
+
+  it('should answer with 404 and noindex for an unknown product', async () => {
+    await harness.navigateByUrl('/pl/products/unknown-product', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBe(404);
+    expect(TestBed.inject(Meta).getTag("name='robots'")?.content).toBe('noindex');
+  });
+
+  it('should answer with 503, not 404, when the backend is unavailable', async () => {
+    await harness.navigateByUrl('/pl/products/backend-down', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBe(503);
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(harness.routeNativeElement?.textContent).not.toContain('Nie znaleziono produktu');
+  });
+
+  it('should keep an existing product indexable', async () => {
+    await harness.navigateByUrl('/pl/products/forest-dragon', ProductDetail);
+    await harness.fixture.whenStable();
+
+    expect(responseInit.status).toBeUndefined();
+    expect(TestBed.inject(Meta).getTag("name='robots'")).toBeNull();
   });
 
   it('should show file formats and other embroidery patterns', async () => {
