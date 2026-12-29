@@ -246,3 +246,46 @@ Configuration is provided through the following environment variables:
 
 Turnstile complements server-side rate limiting.
 The secret key must remain accessible only to the backend.
+
+## Inquiry confirmation email protection
+
+Project inquiry confirmations have a separate recipient-based
+rate limit in addition to source-address limits and Cloudflare
+Turnstile verification.
+
+### Recipient limit configuration
+
+The `INQUIRY_CONFIRMATION_RECIPIENT_LIMIT_PER_HOUR` environment
+variable defines the maximum number of confirmation requests
+per recipient within a one-hour window.
+
+The default value is `3`. The configured value must be a positive
+integer.
+
+### Recipient limit behaviour
+
+The recipient address is normalized before rate limiting.
+A separate persistent counter is maintained for each normalized
+recipient address.
+
+The one-hour window starts with the first accepted reservation.
+Rejected reservations do not extend the window.
+
+When the recipient limit is exhausted:
+
+- The project inquiry is still accepted and persisted.
+- Configured administrator notifications are still enqueued.
+- No additional customer confirmation is enqueued.
+- The HTTP response remains unchanged.
+
+Disabled confirmations do not consume recipient limits.
+Delivery retries do not consume additional reservations.
+
+### Transactional guarantees
+
+Recipient reservations participate in the inquiry creation
+transaction. Rolling back the transaction also rolls back the
+corresponding reservation.
+
+Counters are stored in the shared PostgreSQL rate limit table
+and survive application restarts.
