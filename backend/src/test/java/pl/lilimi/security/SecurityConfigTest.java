@@ -10,16 +10,20 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import pl.lilimi.PostgresTestConfiguration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
 
+import static pl.lilimi.security.VerifiedAdminRequests.unverifiedAdmin;
+
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 
@@ -131,8 +135,53 @@ class SecurityConfigTest {
   @Test
   void shouldRejectAdministratorWithoutMfa() throws Exception {
     mockMvc.perform(get("/api/admin/security-check")
-        .with(user("admin").roles("ADMIN")))
-      .andExpect(status().isForbidden());
+        .with(unverifiedAdmin("admin@example.com")))
+      .andExpect(status().isForbidden())
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+      .andExpect(content().json("""
+      {"code":"MFA_REQUIRED"}
+      """));
+  }
+
+  @Test
+  void shouldRejectAdminWriteWithoutMfaDespiteValidCsrfToken()
+    throws Exception {
+    var result = mockMvc.perform(get("/api/auth/csrf"))
+      .andExpect(status().isNoContent())
+      .andReturn();
+
+    var csrfCookie = result.getResponse().getCookie("XSRF-TOKEN");
+    assertThat(csrfCookie).isNotNull();
+
+    mockMvc.perform(post("/api/admin/security-check")
+        .cookie(csrfCookie)
+        .header("X-XSRF-TOKEN", csrfCookie.getValue())
+        .with(unverifiedAdmin("admin@example.com")))
+      .andExpect(status().isForbidden())
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+      .andExpect(content().json("""
+      {"code":"MFA_REQUIRED"}
+      """));
+  }
+
+  @Test
+  void shouldAllowAdminWriteWithVerifiedMfaAndValidCsrfToken()
+    throws Exception {
+    var result = mockMvc.perform(get("/api/auth/csrf"))
+      .andExpect(status().isNoContent())
+      .andReturn();
+
+    var csrfCookie = result.getResponse().getCookie("XSRF-TOKEN");
+    assertThat(csrfCookie).isNotNull();
+
+    mockMvc.perform(post("/api/admin/security-check")
+        .cookie(csrfCookie)
+        .header("X-XSRF-TOKEN", csrfCookie.getValue())
+        .with(verifiedAdmin("admin@example.com")))
+      .andExpect(status().isOk())
+      .andExpect(content().string("updated"));
   }
 
   @RestController
@@ -141,6 +190,11 @@ class SecurityConfigTest {
     @GetMapping("/api/admin/security-check")
     public String check() {
       return "ok";
+    }
+
+    @PostMapping("/api/admin/security-check")
+    public String update() {
+      return "updated";
     }
   }
 }

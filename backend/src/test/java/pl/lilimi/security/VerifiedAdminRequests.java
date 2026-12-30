@@ -27,16 +27,26 @@ public final class VerifiedAdminRequests {
   }
 
   public static RequestPostProcessor verifiedAdmin(String email) {
-    return adminRequest(email, false);
+    return adminRequest(email, AdminSessionState.VERIFIED);
+  }
+
+  public static RequestPostProcessor unverifiedAdmin(String email) {
+    return adminRequest(email, AdminSessionState.UNVERIFIED);
   }
 
   public static RequestPostProcessor forgedAdminAuthority(String email) {
-    return adminRequest(email, true);
+    return adminRequest(email, AdminSessionState.FORGED_AUTHORITY);
+  }
+
+  private enum AdminSessionState {
+    VERIFIED,
+    UNVERIFIED,
+    FORGED_AUTHORITY
   }
 
   private static RequestPostProcessor adminRequest(
     String email,
-    boolean forgedAuthority
+    AdminSessionState state
   ) {
     return request -> {
       var context = WebApplicationContextUtils
@@ -53,7 +63,8 @@ public final class VerifiedAdminRequests {
 
       if (
         !account.isEnabled()
-          || (!forgedAuthority && account.getRole() != UserRole.ADMIN)
+          || (state != AdminSessionState.FORGED_AUTHORITY
+          && account.getRole() != UserRole.ADMIN)
       ) {
         throw new IllegalStateException(
           "Verified admin fixture requires an enabled administrator"
@@ -72,7 +83,10 @@ public final class VerifiedAdminRequests {
       securityContext.setAuthentication(authentication);
 
       var temporarySession = new MockHttpSession();
-      AdminMfaSession.markVerified(temporarySession, principal);
+
+      if (state != AdminSessionState.UNVERIFIED) {
+        AdminMfaSession.markVerified(temporarySession, principal);
+      }
 
       var repository = sessionRepository(
         context.getBean(SessionRepository.class)
