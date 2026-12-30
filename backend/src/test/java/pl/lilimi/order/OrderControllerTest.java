@@ -655,7 +655,7 @@ class OrderControllerTest {
         .with(csrf())
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
-          {"priceInGrosz": 16900, "stockQuantity": 2, "active": true, "expectedVersion": 0}
+        {"priceInGrosz": 16900, "stockQuantity": 2, "active": true, "expectedVersion": 0, "expectedStockVersion": 0}
           """))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(2));

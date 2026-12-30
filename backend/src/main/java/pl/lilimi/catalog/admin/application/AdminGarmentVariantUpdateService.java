@@ -65,6 +65,13 @@ public class AdminGarmentVariantUpdateService {
       throw new GarmentVariantVersionConflictException();
     }
 
+    if (
+      request.expectedStockVersion() != null
+        && variant.getStock().getVersion() != request.expectedStockVersion()
+    ) {
+      throw new GarmentStockVersionConflictException();
+    }
+
     variant.changePrice(request.priceInGrosz());
     variant.changeVisibility(request.active());
     if (request.stockQuantity() != null) {

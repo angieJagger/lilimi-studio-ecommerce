@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.util.UUID;
 
@@ -13,6 +14,10 @@ public class GarmentStock {
 
   @Id
   private UUID id;
+
+  @Version
+  @Column(name = "version", nullable = false)
+  private long version;
 
   @Column(nullable = false)
   private int quantity;
@@ -29,6 +34,10 @@ public class GarmentStock {
 
   public UUID getId() {
     return id;
+  }
+
+  public long getVersion() {
+    return version;
   }
 
   public int getAvailableQuantity() {
