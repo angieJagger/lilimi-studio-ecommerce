@@ -25,7 +25,10 @@ export interface PhysicalDraftConfiguration {
   readonly shippingPackage?: ShippingPackage | null;
   readonly category: string | null;
   readonly priceInGrosz: number | null;
-  readonly variantAttributes: readonly { readonly name: string; readonly values: readonly string[] }[];
+  readonly variantAttributes: readonly {
+    readonly name: string;
+    readonly values: readonly string[];
+  }[];
 }
 
 export interface CreateProductDraftRequest {
@@ -88,6 +91,7 @@ export interface UpdateDigitalProductPriceRequest {
 export interface AdminGarmentVariant {
   readonly id: string;
   readonly version: number;
+  readonly stockVersion: number;
   readonly productId: string;
   readonly patternId: string;
   readonly embroideryOptionId: string;
@@ -119,12 +123,20 @@ export interface AdminGarmentVariantPage {
   readonly totalPages: number;
 }
 
-export interface UpdateGarmentVariantRequest {
+export type UpdateGarmentVariantRequest = {
   readonly priceInGrosz: number;
-  readonly stockQuantity?: number;
   readonly active: boolean;
   readonly expectedVersion: number;
-}
+} & (
+  | {
+      readonly stockQuantity: number;
+      readonly expectedStockVersion: number;
+    }
+  | {
+      readonly stockQuantity?: never;
+      readonly expectedStockVersion?: never;
+    }
+);
 
 export interface SaveProductRequest {
   readonly vatRate?: number;

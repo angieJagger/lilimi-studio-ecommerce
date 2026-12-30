@@ -5,9 +5,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import pl.lilimi.DigitalPackageTestData;
 import pl.lilimi.PostgresTestConfiguration;
+import pl.lilimi.catalog.admin.api.UpdateGarmentVariantRequest;
+import pl.lilimi.catalog.admin.application.AdminGarmentVariantUpdateService;
+import pl.lilimi.catalog.admin.application.GarmentStockVersionConflictException;
 import pl.lilimi.order.api.CreateOrderRequest;
 import pl.lilimi.order.api.OrderContactRequest;
 import pl.lilimi.order.api.OrderDeliveryRequest;
@@ -16,16 +21,19 @@ import pl.lilimi.order.application.OrderSubmissionService;
 import pl.lilimi.order.api.OrderAddressRequest;
 import pl.lilimi.order.api.SweatshirtConfigurationRequest;
 import pl.lilimi.order.application.OrderStockLimitException;
+import pl.lilimi.order.application.OrderStockReservationService;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -36,6 +44,26 @@ class OrderSubmissionConcurrencyTest {
 
   @Autowired
   private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private AdminGarmentVariantUpdateService variantUpdateService;
+
+  @Autowired
+  private PlatformTransactionManager transactionManager;
+
+  @Autowired
+  private OrderStockReservationService stockReservations;
+
+  private record StockSnapshot(
+    UUID variantId,
+    UUID stockId,
+    long variantVersion,
+    long stockVersion,
+    int quantity,
+    int priceInGrosz,
+    boolean active
+  ) {
+  }
 
   @Test
   void shouldCreateOnlyOneOrderForConcurrentSubmissions()
@@ -231,6 +259,216 @@ class OrderSubmissionConcurrencyTest {
         variantId
       );
     }
+  }
+
+  @Test
+  void shouldRejectStaleAdminUpdateAfterConcurrentGarmentReservation() {
+    var original = readStockSnapshot();
+    var orderKey = UUID.randomUUID();
+
+    try {
+      jdbcTemplate.update("""
+        UPDATE garment_stock
+        SET quantity = 10
+        WHERE id = ?
+        """,
+        original.stockId()
+      );
+
+      var displayed = readStockSnapshot();
+
+      assertThat(displayed.quantity()).isEqualTo(10);
+
+      assertStaleAdminUpdateRejected(
+        displayed,
+        () -> submissionService.submit(
+          orderKey,
+          garmentOrderRequest(3)
+        )
+      );
+
+      var saved = readStockSnapshot();
+
+      assertThat(saved.quantity()).isEqualTo(7);
+      assertThat(saved.stockVersion())
+        .isEqualTo(displayed.stockVersion() + 1);
+      assertThat(saved.variantVersion())
+        .isEqualTo(displayed.variantVersion());
+      assertThat(saved.priceInGrosz())
+        .isEqualTo(displayed.priceInGrosz());
+      assertThat(saved.active()).isEqualTo(displayed.active());
+
+    } finally {
+      cleanUp(orderKey);
+
+      jdbcTemplate.update("""
+        UPDATE garment_stock
+        SET quantity = ?, version = ?
+        WHERE id = ?
+        """,
+        original.quantity(),
+        original.stockVersion(),
+        original.stockId()
+      );
+    }
+  }
+
+  @Test
+  void shouldRejectStaleAdminUpdateAfterConcurrentReservationRelease() {
+    var original = readStockSnapshot();
+    var orderKey = UUID.randomUUID();
+
+    try {
+      jdbcTemplate.update("""
+        UPDATE garment_stock
+        SET quantity = 10
+        WHERE id = ?
+        """,
+        original.stockId()
+      );
+
+      var order = submissionService.submit(
+        orderKey,
+        garmentOrderRequest(3)
+      );
+
+      var displayed = readStockSnapshot();
+
+      assertThat(displayed.quantity()).isEqualTo(7);
+
+      var orderId = order.getId();
+      var cutoff = order.getCreatedAt().plusSeconds(3600);
+
+      assertStaleAdminUpdateRejected(
+        displayed,
+        () -> stockReservations.processDueOrder(orderId, cutoff)
+      );
+
+      var saved = readStockSnapshot();
+
+      assertThat(saved.quantity()).isEqualTo(10);
+      assertThat(saved.stockVersion())
+        .isEqualTo(displayed.stockVersion() + 1);
+      assertThat(saved.variantVersion())
+        .isEqualTo(displayed.variantVersion());
+      assertThat(saved.priceInGrosz())
+        .isEqualTo(displayed.priceInGrosz());
+      assertThat(saved.active()).isEqualTo(displayed.active());
+
+    } finally {
+      cleanUp(orderKey);
+
+      jdbcTemplate.update("""
+        UPDATE garment_stock
+        SET quantity = ?, version = ?
+        WHERE id = ?
+        """,
+        original.quantity(),
+        original.stockVersion(),
+        original.stockId()
+      );
+    }
+  }
+
+  private void assertStaleAdminUpdateRejected(
+    StockSnapshot displayed,
+    Runnable concurrentOperation
+  ) {
+    var transaction = new TransactionTemplate(transactionManager);
+    transaction.setTimeout(30);
+
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      assertThatThrownBy(() ->
+        transaction.executeWithoutResult(_ -> {
+          var adminSnapshot = readStockSnapshot();
+
+          assertThat(adminSnapshot).isEqualTo(displayed);
+
+          CompletableFuture.runAsync(concurrentOperation, executor)
+            .orTimeout(20, TimeUnit.SECONDS)
+            .join();
+
+          var request = new UpdateGarmentVariantRequest(
+            adminSnapshot.priceInGrosz(),
+            adminSnapshot.active(),
+            adminSnapshot.quantity() + 5,
+            adminSnapshot.variantVersion(),
+            adminSnapshot.stockVersion(),
+            null,
+            null
+          );
+
+          variantUpdateService.updateVariant(
+            "embroidered-002",
+            adminSnapshot.variantId(),
+            request
+          );
+        })
+      ).isInstanceOf(GarmentStockVersionConflictException.class);
+    }
+  }
+
+  private StockSnapshot readStockSnapshot() {
+    return jdbcTemplate.queryForObject("""
+      SELECT
+        v.id AS variant_id,
+        s.id AS stock_id,
+        v.version AS variant_version,
+        s.version AS stock_version,
+        s.quantity,
+        v.price_in_grosz,
+        v.active
+      FROM garment_variants v
+      JOIN garment_stock s ON s.id = v.stock_id
+      WHERE v.product_id = 'embroidered-002'
+        AND v.pattern_id = 'pattern-001'
+        AND v.fit = 'men'
+        AND v.size = 'M'
+        AND v.color = 'black'
+        AND v.embroidery_option_id = 'large-back'
+      """,
+      (rs, _) -> new StockSnapshot(
+        rs.getObject("variant_id", UUID.class),
+        rs.getObject("stock_id", UUID.class),
+        rs.getLong("variant_version"),
+        rs.getLong("stock_version"),
+        rs.getInt("quantity"),
+        rs.getInt("price_in_grosz"),
+        rs.getBoolean("active")
+      )
+    );
+  }
+
+  private CreateOrderRequest garmentOrderRequest(int quantity) {
+    return new CreateOrderRequest(
+      "pl",
+      new OrderContactRequest(
+        "Test Customer",
+        "customer@example.com",
+        null
+      ),
+      new OrderDeliveryRequest.Courier(
+        "dpd-courier",
+        new OrderAddressRequest(
+          "Testowa 10",
+          null,
+          "65-001",
+          "Zielona Góra",
+          "PL"
+        )
+      ),
+      List.of(new OrderItemRequest.Sweatshirt(
+        "embroidered-002",
+        "pattern-001",
+        new SweatshirtConfigurationRequest(
+          "men",
+          "M",
+          "black",
+          "large-back"
+        ),
+        quantity
+      ))
+    );
   }
 
   private long count(String table) {

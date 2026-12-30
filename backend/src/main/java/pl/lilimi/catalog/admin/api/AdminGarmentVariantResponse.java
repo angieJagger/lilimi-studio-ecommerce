@@ -7,6 +7,7 @@ import java.util.UUID;
 public record AdminGarmentVariantResponse(
   UUID id,
   long version,
+  long stockVersion,
   String productId,
   String patternId,
   String embroideryOptionId,
@@ -27,6 +28,7 @@ public record AdminGarmentVariantResponse(
     return new AdminGarmentVariantResponse(
       variant.getId(),
       variant.getVersion(),
+      variant.getStock().getVersion(),
       variant.getProductId(),
       variant.getPatternId(),
       variant.getEmbroideryOptionId(),
