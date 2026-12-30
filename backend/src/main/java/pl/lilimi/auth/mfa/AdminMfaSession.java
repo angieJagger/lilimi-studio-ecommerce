@@ -1,6 +1,7 @@
 package pl.lilimi.auth.mfa;
 
 import jakarta.servlet.http.HttpSession;
+import org.springframework.security.core.Authentication;
 import pl.lilimi.auth.application.AccountPrincipal;
 
 import java.io.Serializable;
@@ -12,6 +13,16 @@ public final class AdminMfaSession {
     AdminMfaSession.class.getName() + ".verified";
 
   private AdminMfaSession() {
+  }
+
+  public static boolean isVerifiedFor(
+    HttpSession session,
+    Authentication authentication
+  ) {
+    return authentication != null
+      && authentication.isAuthenticated()
+      && authentication.getPrincipal() instanceof AccountPrincipal principal
+      && isVerified(session, principal);
   }
 
   public static boolean isVerified(
