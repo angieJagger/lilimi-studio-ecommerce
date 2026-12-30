@@ -20,6 +20,7 @@ import type {
   AdminGarmentVariantPage,
   AdminGarmentVariantFilters,
   AdminEmbroiderySelection,
+  UpdateGarmentVariantRequest,
 } from './admin-product.model';
 
 @Component({
@@ -266,23 +267,34 @@ export class AdminProductVariants {
       return;
     }
 
-    const priceInGrosz = this.parsePrice(this.editModel().amount);
+    const { amount, stock, active } = this.editModel();
+    const priceInGrosz = this.parsePrice(amount);
 
     if (priceInGrosz === null) {
       return;
     }
 
+    const stockQuantity = stock === '' ? undefined : Number(stock);
+
+    const variantChanges = {
+      priceInGrosz,
+      active,
+      expectedVersion: variant.version,
+    };
+
+    const request: UpdateGarmentVariantRequest =
+      stockQuantity !== undefined && stockQuantity !== variant.stockQuantity
+        ? {
+            ...variantChanges,
+            stockQuantity,
+            expectedStockVersion: variant.stockVersion,
+          }
+        : variantChanges;
+
     this.isSaving.set(true);
 
     this.api
-      .updateVariant(productId, variant.id, {
-        priceInGrosz,
-        ...(this.editModel().stock !== '' && Number(this.editModel().stock) !== variant.stockQuantity
-          ? { stockQuantity: Number(this.editModel().stock) }
-          : {}),
-        active: this.editModel().active,
-        expectedVersion: variant.version,
-      })
+      .updateVariant(productId, variant.id, request)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isSaving.set(false)),
@@ -295,8 +307,16 @@ export class AdminProductVariants {
 
           const updateRow = (item: AdminGarmentVariant): AdminGarmentVariant => {
             if (item.id === updated.id) return updated;
-            if (item.fit === updated.fit && item.size === updated.size && item.color === updated.color) {
-              return { ...item, stockQuantity: updated.stockQuantity };
+            if (
+              item.fit === updated.fit &&
+              item.size === updated.size &&
+              item.color === updated.color
+            ) {
+              return {
+                ...item,
+                stockQuantity: updated.stockQuantity,
+                stockVersion: updated.stockVersion,
+              };
             }
             return item;
           };
@@ -310,9 +330,7 @@ export class AdminProductVariants {
               : page,
           );
 
-          this.matrixVariants.update((variants) =>
-            variants.map(updateRow),
-          );
+          this.matrixVariants.update((variants) => variants.map(updateRow));
 
           this.selectedVariant.set(null);
         },
@@ -341,29 +359,35 @@ export class AdminProductVariants {
     const productId = this.productId();
     this.removalMessage.set(null);
     this.isSaving.set(true);
-    this.api.removeVariant(productId, variant.id, variant.version).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.isSaving.set(false)),
-    ).subscribe({
-      next: ({ archived }) => {
-        if (this.productId() !== productId) return;
+    this.api
+      .removeVariant(productId, variant.id, variant.version)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSaving.set(false)),
+      )
+      .subscribe({
+        next: ({ archived }) => {
+          if (this.productId() !== productId) return;
 
-        this.selectedVariant.set(null);
-        this.removalMessage.set(archived ? 'adminProducts.removal.archived' : 'adminProducts.removal.deleted');
-        const page = this.variants();
-        const targetPage = page?.items.length === 1 ? Math.max(0, page.page - 1) : this.requestedPage;
-        this.loadPage(targetPage);
-      },
-      error: (error: unknown) => {
-        if (this.productId() !== productId) return;
+          this.selectedVariant.set(null);
+          this.removalMessage.set(
+            archived ? 'adminProducts.removal.archived' : 'adminProducts.removal.deleted',
+          );
+          const page = this.variants();
+          const targetPage =
+            page?.items.length === 1 ? Math.max(0, page.page - 1) : this.requestedPage;
+          this.loadPage(targetPage);
+        },
+        error: (error: unknown) => {
+          if (this.productId() !== productId) return;
 
-        this.saveErrorKey.set(
-          error instanceof HttpErrorResponse && [401, 403, 404, 409].includes(error.status)
-            ? this.getSaveErrorKey(error)
-            : 'adminProducts.removal.failed',
-        );
-      },
-    });
+          this.saveErrorKey.set(
+            error instanceof HttpErrorResponse && [401, 403, 404, 409].includes(error.status)
+              ? this.getSaveErrorKey(error)
+              : 'adminProducts.removal.failed',
+          );
+        },
+      });
   }
 
   private parsePrice(input: string): number | null {
@@ -394,7 +418,9 @@ export class AdminProductVariants {
         case 404:
           return 'adminProducts.variants.errors.notFound';
         case 409:
-          return 'adminProducts.variants.errors.versionConflict';
+          return error.error?.code === 'GARMENT_STOCK_VERSION_CONFLICT'
+            ? 'adminProducts.variants.errors.stockVersionConflict'
+            : 'adminProducts.variants.errors.versionConflict';
       }
     }
 
