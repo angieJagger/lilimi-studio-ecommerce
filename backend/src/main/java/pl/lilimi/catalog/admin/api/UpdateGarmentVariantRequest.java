@@ -21,12 +21,26 @@ public record UpdateGarmentVariantRequest(
   @PositiveOrZero
   Long expectedVersion,
 
+  @PositiveOrZero
+  Long expectedStockVersion,
+
   @Size(max = 300)
   String compositionPl,
 
   @Size(max = 300)
   String compositionEn
 ) {
+
+  @AssertTrue(
+    message = "Stock version is required when updating quantity or composition"
+  )
+  public boolean isStockVersionValid() {
+    boolean updatesStock = stockQuantity != null
+      || compositionPl != null
+      || compositionEn != null;
+
+    return !updatesStock || expectedStockVersion != null;
+  }
 
   @AssertTrue(
     message = "Provide non-blank composition in both languages or omit both"

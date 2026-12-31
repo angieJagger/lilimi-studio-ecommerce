@@ -12,6 +12,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -42,6 +47,22 @@ public class SecurityConfig {
 
   private static final Logger log =
     LoggerFactory.getLogger(SecurityConfig.class);
+
+  static AuthorizationManager<RequestAuthorizationContext>
+  verifiedAdminAccess() {
+    AuthorizationManager<RequestAuthorizationContext> verifiedMfa =
+      (authentication, context) -> new AuthorizationDecision(
+        AdminMfaSession.isVerifiedFor(
+          context.getRequest().getSession(false),
+          authentication.get()
+        )
+      );
+
+    return AuthorizationManagers.allOf(
+      AuthorityAuthorizationManager.hasRole("ADMIN"),
+      verifiedMfa
+    );
+  }
 
   @Bean
   public SecurityFilterChain securityFilterChain(
@@ -136,8 +157,8 @@ public class SecurityConfig {
           HttpMethod.PUT,
           "/api/account/profile"
         ).hasRole("CUSTOMER")
-        .requestMatchers("/api/auth/mfa/**").hasRole("ADMIN")
-        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+          .requestMatchers("/api/auth/mfa/**").hasRole("ADMIN")
+          .requestMatchers("/api/admin/**").access(verifiedAdminAccess())
           .anyRequest().denyAll();
       })
       .csrf(csrf -> csrf

@@ -68,6 +68,7 @@ describe('AdminProductApiService', () => {
   const variant: AdminGarmentVariant = {
     id: '00000000-0000-0000-0000-000000000001',
     version: 2,
+    stockVersion: 4,
     productId: 'embroidered-002',
     patternId: 'pattern-001',
     embroideryOptionId: 'small-front',

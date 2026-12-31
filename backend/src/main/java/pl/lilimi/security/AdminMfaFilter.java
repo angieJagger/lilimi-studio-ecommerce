@@ -4,26 +4,40 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
-import pl.lilimi.auth.application.AccountPrincipal;
+
 import pl.lilimi.auth.mfa.AdminMfaSession;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
 
 public class AdminMfaFilter extends OncePerRequestFilter {
 
-  private static final Set<String> ALLOWED_REQUESTS = Set.of(
-    "GET /api/auth/csrf",
-    "GET /api/auth/mfa/status",
-    "POST /api/auth/logout",
-    "POST /api/auth/mfa/setup",
-    "POST /api/auth/mfa/activate",
-    "POST /api/auth/mfa/verify",
-    "POST /api/auth/mfa/recovery"
-  );
+  private static final PathPatternRequestMatcher.Builder PATHS =
+    PathPatternRequestMatcher.withDefaults();
+
+  private static final RequestMatcher API =
+    PATHS.matcher("/api/**");
+
+  private static final RequestMatcher SESSION =
+    PATHS.matcher(HttpMethod.GET, "/api/auth/session");
+
+  private static final RequestMatcher ALLOWED_REQUESTS =
+    new OrRequestMatcher(
+      PATHS.matcher(HttpMethod.GET, "/api/auth/csrf"),
+      PATHS.matcher(HttpMethod.GET, "/api/auth/mfa/status"),
+      PATHS.matcher(HttpMethod.POST, "/api/auth/logout"),
+      PATHS.matcher(HttpMethod.POST, "/api/auth/mfa/setup"),
+      PATHS.matcher(HttpMethod.POST, "/api/auth/mfa/activate"),
+      PATHS.matcher(HttpMethod.POST, "/api/auth/mfa/verify"),
+      PATHS.matcher(HttpMethod.POST, "/api/auth/mfa/recovery")
+    );
 
   @Override
   protected void doFilterInternal(
@@ -42,34 +56,25 @@ public class AdminMfaFilter extends OncePerRequestFilter {
         authority.getAuthority().equals("ROLE_ADMIN")
       );
 
-    String path = request.getRequestURI()
-      .substring(request.getContextPath().length());
-
-    if (!admin || !path.startsWith("/api/")) {
+    if (!admin || !API.matches(request)) {
       chain.doFilter(request, response);
       return;
     }
 
-    if (ALLOWED_REQUESTS.contains(request.getMethod() + " " + path)) {
+    if (ALLOWED_REQUESTS.matches(request)) {
       chain.doFilter(request, response);
       return;
     }
 
-    if (
-      authentication.getPrincipal() instanceof AccountPrincipal principal
-        && AdminMfaSession.isVerified(
-        request.getSession(false),
-        principal
-      )
-    ) {
+    if (AdminMfaSession.isVerifiedFor(
+      request.getSession(false),
+      authentication
+    )) {
       chain.doFilter(request, response);
       return;
     }
 
-    if (
-      request.getMethod().equals("GET")
-        && path.equals("/api/auth/session")
-    ) {
+    if (SESSION.matches(request)) {
       response.setStatus(HttpServletResponse.SC_NO_CONTENT);
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("X-MFA-Required", "true");

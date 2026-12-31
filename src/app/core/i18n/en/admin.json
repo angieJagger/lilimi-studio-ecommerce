@@ -346,6 +346,7 @@
         "invalidRequest": "The variant data is invalid. Reload the list and try again.",
         "notFound": "The variant was not found for this product. Reload the list.",
         "versionConflict": "The variant was modified or the save conflicts with another update. Reload the list before trying again.",
+        "stockVersionConflict": "The stock changed while you were editing, for example because of a new order. Reload the list and enter the quantity again.",
         "saveFailed": "The variant save could not be confirmed. Reload the list to check its current state."
       },
       "actions": "Actions",

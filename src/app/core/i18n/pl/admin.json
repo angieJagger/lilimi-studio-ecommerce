@@ -346,6 +346,7 @@
         "invalidRequest": "Dane wariantu są niepoprawne. Odśwież listę i spróbuj ponownie.",
         "notFound": "Nie znaleziono wariantu dla tego produktu. Odśwież listę.",
         "versionConflict": "Wariant został zmieniony lub zapis jest w konflikcie. Odśwież listę przed kolejną próbą.",
+        "stockVersionConflict": "Stan magazynowy zmienił się podczas edycji, na przykład przez nowe zamówienie. Odśwież listę i wpisz ilość ponownie.",
         "saveFailed": "Nie udało się potwierdzić zapisu wariantu. Odśwież listę, aby sprawdzić aktualny stan."
       },
       "actions": "Akcje",
