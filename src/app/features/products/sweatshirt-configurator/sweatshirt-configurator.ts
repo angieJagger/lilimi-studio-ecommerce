@@ -1,8 +1,9 @@
 import { Component, computed, DestroyRef, inject, linkedSignal, input, effect, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize } from 'rxjs';
+import { finalize, timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MAX_CART_ITEM_QUANTITY } from '../../cart/cart-item.model';
+import { getGarmentCartQuantities } from '../../cart/cart-product-quantities';
 
 import {
   EmbroideryOptionId,
@@ -42,7 +43,10 @@ export class SweatshirtConfigurator {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly isCheckingStock = signal(false);
   protected readonly rejectedStock = linkedSignal({
-    source: () => this.selectedVariant()?.id,
+    source: () => ({
+      variantId: this.selectedVariant()?.id,
+      items: this.cart.sweatshirts(),
+    }),
     computation: (): number | null => null,
   });
   protected readonly stockCheckFailed = linkedSignal({
@@ -109,49 +113,79 @@ export class SweatshirtConfigurator {
 
   protected addToCart(): void {
     const variant = this.selectedVariant();
-    if (!variant || this.variantUnavailable() || this.isCheckingStock() || this.quantityLimitReached()) return;
+
+    if (
+      !variant ||
+      this.variantUnavailable() ||
+      this.isCheckingStock() ||
+      this.quantityLimitReached()
+    ) {
+      return;
+    }
 
     const product = this.product();
-    const quantity = this.cart.sweatshirts().reduce((total, item) =>
-      item.productId === product.id &&
-      item.configuration.fit === variant.fit &&
-      item.configuration.size === variant.size &&
-      item.configuration.color === variant.color
-        ? total + item.quantity
-        : total, 0);
+
+    const getQuantities = () =>
+      getGarmentCartQuantities(this.cart.sweatshirts(), product.id, variant);
+
+    const { productQuantity, stockQuantity } = getQuantities();
+    const otherStockQuantity = productQuantity - stockQuantity;
+
     this.rejectedStock.set(null);
     this.stockCheckFailed.set(false);
     this.isCheckingStock.set(true);
 
-    this.productApi.checkQuantity(product.slug, quantity + 1, variant.id).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.isCheckingStock.set(false)),
-    ).subscribe({
-      next: (limit) => {
-        if (this.selectedVariant()?.id !== variant.id) return;
-        if (limit) {
-          this.rejectedStock.set(limit.maxQuantity);
-          return;
-        }
+    this.productApi
+      .checkQuantity(product.slug, stockQuantity + 1, variant.id, otherStockQuantity)
+      .pipe(
+        timeout(10_000),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isCheckingStock.set(false)),
+      )
+      .subscribe({
+        next: (limit) => {
+          if (this.product().id !== product.id || this.selectedVariant()?.id !== variant.id) {
+            return;
+          }
 
-        if (this.cart.addSweatshirt(product.id, variant.patternId, {
-          fit: variant.fit,
-          size: variant.size,
-          color: variant.color,
-          embroideryOptionId: variant.embroideryOptionId,
-        })) {
-          this.addedCount.update((count) => count + 1);
-        }
-      },
-      error: (error: unknown) => {
-        if (this.selectedVariant()?.id !== variant.id) return;
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          this.rejectedStock.set(0);
-        } else {
-          this.stockCheckFailed.set(true);
-        }
-      },
-    });
+          const current = getQuantities();
+
+          if (
+            current.productQuantity !== productQuantity ||
+            current.stockQuantity !== stockQuantity
+          ) {
+            this.stockCheckFailed.set(true);
+            return;
+          }
+
+          if (limit) {
+            this.rejectedStock.set(limit.maxQuantity);
+            return;
+          }
+
+          if (
+            this.cart.addSweatshirt(product.id, variant.patternId, {
+              fit: variant.fit,
+              size: variant.size,
+              color: variant.color,
+              embroideryOptionId: variant.embroideryOptionId,
+            })
+          ) {
+            this.addedCount.update((count) => count + 1);
+          }
+        },
+        error: (error: unknown) => {
+          if (this.product().id !== product.id || this.selectedVariant()?.id !== variant.id) {
+            return;
+          }
+
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            this.rejectedStock.set(0);
+          } else {
+            this.stockCheckFailed.set(true);
+          }
+        },
+      });
   }
 
   protected readonly patternIds = computed(() => [
@@ -257,14 +291,21 @@ export class SweatshirtConfigurator {
 
   protected readonly availableSizes = computed(() => {
     const fit = this.selectedFit();
-    return fit ? garmentSizes[fit].filter((size) =>
-      this.sizeVariants().some((variant) => variant.size === size),
-    ) : [];
+    return fit
+      ? garmentSizes[fit].filter((size) =>
+          this.sizeVariants().some((variant) => variant.size === size),
+        )
+      : [];
   });
 
-  protected readonly unavailableSizes = computed(() => new Set(
-    this.sizeVariants().filter((variant) => variant.available === false).map((variant) => variant.size),
-  ));
+  protected readonly unavailableSizes = computed(
+    () =>
+      new Set(
+        this.sizeVariants()
+          .filter((variant) => variant.available === false)
+          .map((variant) => variant.size),
+      ),
+  );
 
   protected readonly variantUnavailable = computed(
     () => this.selectedVariant()?.available === false || this.rejectedStock() === 0,

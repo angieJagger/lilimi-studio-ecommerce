@@ -155,7 +155,10 @@ describe('ProductDetail', () => {
     vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(keyring));
     const checkQuantity = vi.mocked(api.checkQuantity)
       .mockReturnValueOnce(of(null))
-      .mockReturnValueOnce(of({ maxQuantity: 1 }));
+      .mockReturnValueOnce(of({
+        maxQuantity: 1,
+        reason: 'INSUFFICIENT_STOCK' as const,
+      }));
 
     await harness.navigateByUrl('/pl/products/stock-test-keyring', ProductDetail);
     await harness.fixture.whenStable();

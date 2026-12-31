@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Size;
 
 import java.util.Map;
 
+import pl.lilimi.catalog.OrderQuantityPolicy;
+
 @JsonTypeInfo(
   use = JsonTypeInfo.Id.NAME,
   property = "kind"
@@ -46,8 +48,8 @@ public sealed interface OrderItemRequest
     String productId,
 
     @NotNull
-    @Min(1)
-    @Max(1)
+    @Min(OrderQuantityPolicy.DIGITAL_PRODUCT_QUANTITY)
+    @Max(OrderQuantityPolicy.DIGITAL_PRODUCT_QUANTITY)
     Integer quantity
   ) implements OrderItemRequest {
   }

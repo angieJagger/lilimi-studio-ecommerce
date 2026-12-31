@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../core/api/api-base-url';
 import type { ProductApiResponse } from './product-api.model';
 import type { GarmentVariantApiResponse } from './garment-variant-api.model';
+import type { QuantityLimit } from './quantity-limit.model';
 
 @Injectable({
   providedIn: 'root',
@@ -22,10 +23,24 @@ export class ProductApiService {
     );
   }
 
-  checkQuantity(slug: string, quantity: number, variantId?: string): Observable<{ maxQuantity: number } | null> {
-    return this.http.get<{ maxQuantity: number } | null>(
+  checkQuantity(
+    slug: string,
+    quantity: number,
+    variantId?: string,
+    otherStockQuantity = 0,
+  ): Observable<QuantityLimit | null> {
+    const params = {
+      quantity,
+      ...(variantId ? { variantId } : {}),
+      ...(otherStockQuantity !== 0 ? { otherStockQuantity } : {}),
+    };
+
+    return this.http.get<QuantityLimit | null>(
       `${this.baseUrl}/products/${encodeURIComponent(slug)}/quantity-check`,
-      { params: variantId ? { quantity, variantId } : { quantity }, transferCache: false },
+      {
+        params,
+        transferCache: false,
+      },
     );
   }
 

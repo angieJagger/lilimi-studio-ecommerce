@@ -120,36 +120,86 @@ describe('ProductApiService', () => {
   });
 
   it('should check quantity without a variant', async () => {
-    const result = firstValueFrom(service.checkQuantity('keyring', 3));
+    const result = firstValueFrom(service.checkQuantity('keyring', 6));
 
     const request = http.expectOne(
       (req) => req.url === '/test-api/products/keyring/quantity-check',
     );
 
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('quantity')).toBe('3');
+    expect(request.request.params.get('quantity')).toBe('6');
     expect(request.request.params.has('variantId')).toBe(false);
+    expect(request.request.params.has('otherStockQuantity')).toBe(false);
     expect(request.request.transferCache).toBe(false);
 
-    request.flush({ maxQuantity: 5 });
+    request.flush({ maxQuantity: 5, reason: 'PRODUCT_LIMIT' });
 
-    expect(await result).toEqual({ maxQuantity: 5 });
+    expect(await result).toEqual({ maxQuantity: 5, reason: 'PRODUCT_LIMIT' });
   });
 
   it('should check quantity for a selected variant', async () => {
-    const result = firstValueFrom(service.checkQuantity('sweatshirt', 2, 'variant-001'));
+    const result = firstValueFrom(service.checkQuantity('sweatshirt', 5, 'variant-001'));
 
     const request = http.expectOne(
       (req) => req.url === '/test-api/products/sweatshirt/quantity-check',
     );
 
-    expect(request.request.params.get('quantity')).toBe('2');
+    expect(request.request.params.get('quantity')).toBe('5');
     expect(request.request.params.get('variantId')).toBe('variant-001');
+    expect(request.request.params.has('otherStockQuantity')).toBe(false);
     expect(request.request.transferCache).toBe(false);
 
-    request.flush({ maxQuantity: 4 });
+    request.flush({ maxQuantity: 4, reason: 'INSUFFICIENT_STOCK' });
 
-    expect(await result).toEqual({ maxQuantity: 4 });
+    expect(await result).toEqual({ maxQuantity: 4, reason: 'INSUFFICIENT_STOCK' });
+  });
+
+  it('should include quantities from other stock variants', async () => {
+    const result = firstValueFrom(service.checkQuantity('sweatshirt', 6, 'variant-001', 25));
+
+    const request = http.expectOne(
+      (req) => req.url === '/test-api/products/sweatshirt/quantity-check',
+    );
+
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('quantity')).toBe('6');
+    expect(request.request.params.get('variantId')).toBe('variant-001');
+    expect(request.request.params.get('otherStockQuantity')).toBe('25');
+    expect(request.request.transferCache).toBe(false);
+
+    request.flush({ maxQuantity: 5, reason: 'PRODUCT_LIMIT' });
+
+    expect(await result).toEqual({ maxQuantity: 5, reason: 'PRODUCT_LIMIT' });
+  });
+
+  it('should omit zero quantity from other stock variants', async () => {
+    const result = firstValueFrom(service.checkQuantity('sweatshirt', 1, 'variant-001', 0));
+
+    const request = http.expectOne(
+      (req) => req.url === '/test-api/products/sweatshirt/quantity-check',
+    );
+
+    expect(request.request.params.has('otherStockQuantity')).toBe(false);
+    expect(request.request.params.get('variantId')).toBe('variant-001');
+
+    request.flush(null, {
+      status: 204,
+      statusText: 'No Content',
+    });
+
+    expect(await result).toBeNull();
+  });
+
+  it('should preserve a zero remaining quantity limit', async () => {
+    const result = firstValueFrom(service.checkQuantity('sweatshirt', 1, 'variant-001', 30));
+
+    const request = http.expectOne(
+      (req) => req.url === '/test-api/products/sweatshirt/quantity-check',
+    );
+
+    request.flush({ maxQuantity: 0, reason: 'PRODUCT_LIMIT' });
+
+    expect(await result).toEqual({ maxQuantity: 0, reason: 'PRODUCT_LIMIT' });
   });
 
   it('should handle a null quantity response', async () => {

@@ -202,6 +202,11 @@
       "tote": "Tote bag",
       "physical": "Physical product"
     },
+    "orderQuantityLimit": {
+      "label": "Maximum quantity per order",
+      "hint": "Leave blank to use the store's default limit. The limit applies to all variants of this product combined.",
+      "invalid": "Enter a positive whole number or leave the field blank."
+    },
     "create": {
       "addProduct": "Add product",
       "chooseType": "What type of product do you want to add?",

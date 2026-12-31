@@ -576,6 +576,35 @@ Verification resend and password reset requests return neutral responses for unk
 
 Seeded product slugs include `forest-dragon` (digital) and `embroidered-sweatshirt` (physical). Public product reads use slugs; administrator endpoints and order item payloads use product IDs such as `pattern-001` and `embroidered-002`. Administrator visibility changes can hide seeded products.
 
+### Order quantity limits
+
+The backend enforces configurable quantity limits when an order is submitted.
+
+| Environment variable       | Default | Description                                  |
+| -------------------------- | ------- | -------------------------------------------- |
+| `ORDER_MAX_ITEM_QUANTITY`  | `100`   | Default quantity limit per physical product. |
+| `ORDER_MAX_TOTAL_QUANTITY` | `500`   | Maximum total quantity across all products.  |
+
+Both values must be positive integers. The default product limit must
+not exceed the total order limit.
+
+- Physical products may override the default product limit.
+- A missing override inherits the configured default.
+- Product overrides cannot raise the effective limit above the total order limit.
+- Quantities of the same product are aggregated across variants.
+- Digital products are limited to one unit per product per order.
+- Stock availability is validated independently.
+
+The total order limit is evaluated before individual product limits.
+
+Quantity limit violations return HTTP 422 with a Problem Details response:
+
+- `ORDER_TOTAL_QUANTITY_LIMIT` includes `maxQuantity` and `requestedQuantity`.
+- `ORDER_PRODUCT_QUANTITY_LIMIT` additionally includes `productId`.
+
+Rejected orders do not create order records, order items or payment
+attempts and do not consume stock.
+
 ### Administrator order filters
 
 `GET /api/admin/orders` accepts:

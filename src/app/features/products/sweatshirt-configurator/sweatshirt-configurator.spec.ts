@@ -11,10 +11,11 @@ import { provideProductCatalogTesting, testCatalogProducts } from '../../../test
 import { SweatshirtVariantsService } from '../sweatshirt-variants.service';
 import { CartService } from '../../cart/cart.service';
 import { vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { ProductApiService } from '../product-api.service';
 import { MAX_CART_ITEM_QUANTITY } from '../../cart/cart-item.model';
 import { getCartItemKey } from '../../cart/cart-item-key';
+import type { QuantityLimit } from '../quantity-limit.model';
 
 describe('SweatshirtConfigurator', () => {
   let component: SweatshirtConfigurator;
@@ -43,12 +44,27 @@ describe('SweatshirtConfigurator', () => {
     await fixture.whenStable();
   });
 
-
-
   afterEach(() => {
     localStorage.removeItem('lilimi.cart.v1');
     localStorage.removeItem('lilimi.cart.sweatshirts.v1');
   });
+
+  async function selectMediumSize(): Promise<HTMLButtonElement> {
+  const element = fixture.nativeElement as HTMLElement;
+  const sizeSelect = element.querySelector<HTMLSelectElement>(
+    '#sweatshirt-size',
+  )!;
+
+  sizeSelect.value = 'M';
+  sizeSelect.dispatchEvent(new Event('change'));
+
+  fixture.detectChanges();
+  await fixture.whenStable();
+
+  return element.querySelector<HTMLButtonElement>(
+    '.configurator__actions button',
+  )!;
+}
 
   it('should create', () => {
     expect(component).toBeTruthy();
@@ -102,6 +118,166 @@ describe('SweatshirtConfigurator', () => {
       },
     ]);
     expect(cart.subtotalInGrosz()).toBe(18900);
+  });
+
+  it('should include other sizes in the product quantity limit', async () => {
+    const cart = TestBed.inject(CartService);
+    const api = TestBed.inject(ProductApiService);
+    const product = component.product();
+    const addButton = await selectMediumSize();
+
+    expect(
+      cart.addSweatshirt(product.id, 'pattern-001', {
+        fit: 'women',
+        size: 'L',
+        color: 'black',
+        embroideryOptionId: 'small-front',
+      }),
+    ).toBe(true);
+
+    cart.updateSweatshirtQuantity(getCartItemKey(cart.sweatshirts()[0]!), 12);
+
+    await fixture.whenStable();
+
+    addButton.click();
+    await fixture.whenStable();
+
+    expect(api.checkQuantity).toHaveBeenCalledExactlyOnceWith(
+      product.slug,
+      1,
+      'test-women-m-black-small',
+      12,
+    );
+
+    expect(cart.sweatshirts()).toHaveLength(2);
+  });
+
+  it('should share stock across different embroidery patterns', async () => {
+    const cart = TestBed.inject(CartService);
+    const api = TestBed.inject(ProductApiService);
+    const product = component.product();
+
+    const variants = TestBed.inject(SweatshirtVariantsService) as unknown as ReturnType<
+      typeof createSweatshirtVariantsMock
+    >;
+
+    variants.state.set({
+      status: 'ready',
+      variants: [
+        ...testSweatshirtVariants,
+        {
+          ...testSweatshirtVariants[0]!,
+          id: 'test-second-pattern-women-m',
+          patternId: 'pattern-002',
+        },
+      ],
+    });
+
+    await fixture.whenStable();
+
+    const addButton = await selectMediumSize();
+
+    expect(
+      cart.addSweatshirt(product.id, 'pattern-002', {
+        fit: 'women',
+        size: 'M',
+        color: 'black',
+        embroideryOptionId: 'small-front',
+      }),
+    ).toBe(true);
+
+    cart.updateSweatshirtQuantity(getCartItemKey(cart.sweatshirts()[0]!), 5);
+
+    await fixture.whenStable();
+
+    addButton.click();
+    await fixture.whenStable();
+
+    expect(api.checkQuantity).toHaveBeenCalledExactlyOnceWith(
+      product.slug,
+      6,
+      'test-women-m-black-small',
+      0,
+    );
+  });
+
+  it('should ignore a successful stock check after the cart changes', async () => {
+    const cart = TestBed.inject(CartService);
+    const api = TestBed.inject(ProductApiService);
+    const product = component.product();
+    const response = new Subject<QuantityLimit | null>();
+
+    vi.mocked(api.checkQuantity).mockReturnValueOnce(response.asObservable());
+
+    const addButton = await selectMediumSize();
+
+    addButton.click();
+    await fixture.whenStable();
+
+    expect(addButton.disabled).toBe(true);
+
+    expect(
+      cart.addSweatshirt(product.id, 'pattern-001', {
+        fit: 'women',
+        size: 'L',
+        color: 'black',
+        embroideryOptionId: 'small-front',
+      }),
+    ).toBe(true);
+
+    response.next(null);
+    response.complete();
+
+    await fixture.whenStable();
+
+    expect(cart.sweatshirts()).toHaveLength(1);
+    expect(cart.sweatshirts()[0]?.configuration.size).toBe('L');
+    expect(addButton.disabled).toBe(false);
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('Nie udało się sprawdzić dostępności. Spróbuj ponownie.');
+  });
+
+  it('should allow adding again after another variant is removed', async () => {
+    const cart = TestBed.inject(CartService);
+    const api = TestBed.inject(ProductApiService);
+    const product = component.product();
+
+    const addButton = await selectMediumSize();
+
+    expect(
+      cart.addSweatshirt(product.id, 'pattern-001', {
+        fit: 'women',
+        size: 'L',
+        color: 'black',
+        embroideryOptionId: 'small-front',
+      }),
+    ).toBe(true);
+
+    await fixture.whenStable();
+
+    vi.mocked(api.checkQuantity).mockReturnValueOnce(
+      of({ maxQuantity: 0, reason: 'PRODUCT_LIMIT' as const }),
+    );
+
+    addButton.click();
+    await fixture.whenStable();
+
+    expect(addButton.disabled).toBe(true);
+    expect(cart.sweatshirts()).toHaveLength(1);
+
+    cart.removeSweatshirt(getCartItemKey(cart.sweatshirts()[0]!));
+
+    await fixture.whenStable();
+
+    expect(addButton.disabled).toBe(false);
+
+    addButton.click();
+    await fixture.whenStable();
+
+    expect(cart.sweatshirts()).toHaveLength(1);
+    expect(cart.sweatshirts()[0]?.configuration.size).toBe('M');
   });
 
   it('should block adding at the limit and allow it after reducing quantity', async () => {

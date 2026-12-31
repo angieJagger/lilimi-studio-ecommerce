@@ -22,17 +22,20 @@ public class ProductService {
   private final ProductTranslationRepository translationRepository;
   private final ProductImageRepository imageRepository;
   private final GarmentVariantRepository variants;
+  private final OrderQuantityPolicy quantityPolicy;
 
   public ProductService(
     ProductRepository productRepository,
     ProductTranslationRepository translationRepository,
     ProductImageRepository imageRepository,
-    GarmentVariantRepository variants
+    GarmentVariantRepository variants,
+    OrderQuantityPolicy quantityPolicy
   ) {
     this.productRepository = productRepository;
     this.translationRepository = translationRepository;
     this.imageRepository = imageRepository;
     this.variants = variants;
+    this.quantityPolicy = quantityPolicy;
   }
 
   public List<ProductResponse> getActiveProducts() {
@@ -86,19 +89,46 @@ public class ProductService {
       .toList();
   }
 
-  public Optional<Integer> getQuantityLimit(String slug, long requestedQuantity, UUID variantId) {
-    var product = productRepository.findBySlugAndActiveTrue(slug)
-      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product unavailable"));
-    if (variantId != null) {
-      var variant = variants.findByIdAndProductId(variantId, product.getId())
-        .filter(GarmentVariant::isActive)
-        .filter(value -> productRepository.findByIdAndActiveTrue(value.getPatternId()).isPresent())
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Variant unavailable"));
-      return Optional.of(variant.getStockQuantity()).filter(quantity -> quantity < requestedQuantity);
+  public Optional<QuantityLimitResult> getQuantityLimit(
+    String slug,
+    long requestedQuantity,
+    UUID variantId,
+    long otherStockQuantity
+  ) {
+    if (variantId == null && otherStockQuantity != 0) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Other stock quantity requires a variant identifier"
+      );
     }
 
-    return Optional.ofNullable(product.getStockQuantity())
-      .filter(quantity -> quantity < requestedQuantity);
+    var product = productRepository.findBySlugAndActiveTrue(slug)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND, "Product unavailable"
+      ));
+
+    Integer stockQuantity = variantId == null
+      ? product.getStockQuantity()
+      : getActiveVariantStock(product, variantId);
+
+    var limit = quantityPolicy.resolveQuantityLimit(
+      product, stockQuantity, otherStockQuantity
+    );
+
+    return Optional.of(limit)
+      .filter(result -> result.maxQuantity() < requestedQuantity);
+  }
+
+  private Integer getActiveVariantStock(Product product, UUID variantId) {
+    return variants.findByIdAndProductId(variantId, product.getId())
+      .filter(GarmentVariant::isActive)
+      .filter(variant -> productRepository
+        .findByIdAndActiveTrue(variant.getPatternId())
+        .isPresent())
+      .map(GarmentVariant::getStockQuantity)
+      .orElseThrow(() -> new ResponseStatusException(
+        HttpStatus.NOT_FOUND, "Variant unavailable"
+      ));
   }
 
   public Optional<ProductResponse> getActiveProductBySlug(String slug) {

@@ -3,6 +3,9 @@ package pl.lilimi.catalog;
 import static pl.lilimi.security.VerifiedAdminRequests.verifiedAdmin;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -21,7 +24,9 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,6 +69,114 @@ class AdminProductEditControllerTest {
     jdbc.update("DELETE FROM digital_product_prices WHERE product_id = ?", productId);
     jdbc.update("DELETE FROM product_translations WHERE product_id = ?", productId);
     jdbc.update("DELETE FROM products WHERE id = ?", productId);
+  }
+
+  @Test
+  void shouldSaveIndividualOrderQuantityLimit() throws Exception {
+    preparePhysicalProduct(null);
+
+    mvc.perform(quantityLimitRequest(
+        Map.of("maxOrderQuantity", 30)))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.product.maxOrderQuantity").value(30));
+
+    assertThat(maxOrderQuantity()).isEqualTo(30);
+    assertThat(name()).isEqualTo("Updated EN");
+  }
+
+  @Test
+  void shouldResetIndividualOrderQuantityLimit() throws Exception {
+    preparePhysicalProduct(30);
+
+    mvc.perform(quantityLimitRequest(
+        Map.of("resetOrderQuantityLimit", true)))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.product.maxOrderQuantity").hasJsonPath())
+      .andExpect(jsonPath("$.product.maxOrderQuantity")
+        .value(org.hamcrest.Matchers.nullValue()));
+
+    assertThat(maxOrderQuantity()).isNull();
+  }
+
+  @Test
+  void shouldPreserveIndividualOrderQuantityLimitWhenFieldsAreOmitted()
+    throws Exception {
+    preparePhysicalProduct(30);
+
+    mvc.perform(quantityLimitRequest(Map.of()))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.product.maxOrderQuantity").value(30));
+
+    assertThat(maxOrderQuantity()).isEqualTo(30);
+    assertThat(name()).isEqualTo("Updated EN");
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1})
+  void shouldRejectNonPositiveOrderQuantityLimit(int quantity)
+    throws Exception {
+    preparePhysicalProduct(30);
+
+    mvc.perform(quantityLimitRequest(
+        Map.of("maxOrderQuantity", quantity)))
+      .andExpect(status().isBadRequest());
+
+    assertUnchangedPhysicalProduct(30);
+  }
+
+  @Test
+  void shouldRejectSettingAndResettingOrderQuantityLimitTogether()
+    throws Exception {
+    preparePhysicalProduct(30);
+
+    mvc.perform(quantityLimitRequest(Map.of(
+        "maxOrderQuantity", 50,
+        "resetOrderQuantityLimit", true
+      )))
+      .andExpect(status().isBadRequest());
+
+    assertUnchangedPhysicalProduct(30);
+  }
+
+  @Test
+  void shouldRejectIndividualOrderQuantityLimitForDigitalProduct()
+    throws Exception {
+    mvc.perform(quantityLimitRequest(Map.of(
+        "digitalPriceInGrosz", 3550,
+        "maxOrderQuantity", 30
+      )))
+      .andExpect(status().isBadRequest());
+
+    assertOriginalProduct();
+    assertThat(maxOrderQuantity()).isNull();
+  }
+
+  @Test
+  void shouldRejectResettingOrderQuantityLimitForDigitalProduct()
+    throws Exception {
+    mvc.perform(quantityLimitRequest(Map.of(
+        "digitalPriceInGrosz", 3550,
+        "resetOrderQuantityLimit", true
+      )))
+      .andExpect(status().isBadRequest());
+
+    assertOriginalProduct();
+    assertThat(maxOrderQuantity()).isNull();
+  }
+
+  @Test
+  void shouldRejectOrderQuantityLimitChangeWithStaleVersion()
+    throws Exception {
+    preparePhysicalProduct(30);
+
+    mvc.perform(quantityLimitRequest(Map.of(
+        "expectedVersion", 1L,
+        "maxOrderQuantity", 50
+      )))
+      .andExpect(status().isConflict())
+      .andExpect(jsonPath("$.code").value("PRODUCT_VERSION_CONFLICT"));
+
+    assertUnchangedPhysicalProduct(30);
   }
 
   @Test
@@ -188,6 +301,59 @@ class AdminProductEditControllerTest {
     assertOriginalProduct(); verifyNoInteractions(storage);
   }
 
+  private void preparePhysicalProduct(Integer maxOrderQuantity) {
+    jdbc.update(
+      "DELETE FROM digital_product_prices WHERE product_id = ?",
+      productId
+    );
+
+    jdbc.update("""
+    UPDATE products
+    SET product_type = 'physical',
+        stock_quantity = 120,
+        max_order_quantity = ?,
+        physical_configuration =
+          '{"category":"Accessories","priceInGrosz":2900,"variantAttributes":[]}'
+    WHERE id = ?
+    """, maxOrderQuantity, productId);
+  }
+
+  private Integer maxOrderQuantity() {
+    return jdbc.queryForObject(
+      "SELECT max_order_quantity FROM products WHERE id = ?",
+      Integer.class,
+      productId
+    );
+  }
+
+  private MockMultipartHttpServletRequestBuilder quantityLimitRequest(
+    Map<String, Object> changes
+  ) {
+    var metadata = new HashMap<String, Object>();
+
+    metadata.put("expectedVersion", 0L);
+    metadata.put("pl", new UpdateProductTranslationRequest(
+      "Updated PL", "Updated description"
+    ));
+    metadata.put("en", new UpdateProductTranslationRequest(
+      "Updated EN", "Updated description"
+    ));
+    metadata.put("images", List.of(item(imageId, null, true)));
+    metadata.putAll(changes);
+
+    var file = new MockMultipartFile(
+      "metadata",
+      "",
+      "application/json",
+      json.writeValueAsBytes(metadata)
+    );
+
+    return multipart("/api/admin/products/{id}/edit", productId)
+      .file(file)
+      .with(verifiedAdmin("admin@example.com"))
+      .with(csrf());
+  }
+
   private SaveProductImageRequest item(UUID id, Integer fileIndex, boolean primary) {
     return new SaveProductImageRequest(id, fileIndex, "Updated PL alt", "Updated EN alt", primary);
   }
@@ -211,6 +377,20 @@ class AdminProductEditControllerTest {
   }
   private Integer price() { return jdbc.queryForObject("SELECT price_in_grosz FROM digital_product_prices WHERE product_id = ?", Integer.class, productId); }
   private String name() { return jdbc.queryForObject("SELECT name FROM product_translations WHERE product_id = ? AND language = 'en'", String.class, productId); }
+
+  private void assertUnchangedPhysicalProduct(int expectedLimit) {
+    assertThat(maxOrderQuantity()).isEqualTo(expectedLimit);
+    assertThat(name()).isEqualTo("Original EN");
+
+    assertThat(jdbc.queryForObject(
+      "SELECT version FROM products WHERE id = ?",
+      Long.class,
+      productId
+    )).isZero();
+
+    verifyNoInteractions(storage);
+  }
+
   private void assertOriginalProduct() {
     assertThat(price()).isEqualTo(2900);
     assertThat(name()).isEqualTo("Original EN");

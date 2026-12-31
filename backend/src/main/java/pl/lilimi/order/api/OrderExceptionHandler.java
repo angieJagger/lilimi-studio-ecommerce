@@ -11,9 +11,11 @@ import org.springframework.http.ResponseEntity;
 import pl.lilimi.order.application.InvalidOrderDeliveryException;
 import pl.lilimi.order.application.OrderPriceChangedException;
 import pl.lilimi.order.application.OrderProductUnavailableException;
+import pl.lilimi.order.application.OrderProductQuantityLimitException;
 import pl.lilimi.order.application.OrderSubmissionConflictException;
 import pl.lilimi.order.application.OrderStockLimitException;
 import pl.lilimi.order.application.OrderRateLimitExceededException;
+import pl.lilimi.order.application.OrderTotalQuantityLimitException;
 import pl.lilimi.security.turnstile.TurnstileRejectedException;
 import pl.lilimi.security.turnstile.TurnstileUnavailableException;
 
@@ -49,6 +51,41 @@ public class OrderExceptionHandler {
     if (exception.getVariantId() != null) {
       problem.setProperty("variantId", exception.getVariantId());
     }
+    return problem;
+  }
+
+  @ExceptionHandler(OrderProductQuantityLimitException.class)
+  public ProblemDetail handleProductQuantityLimit(
+    OrderProductQuantityLimitException exception
+  ) {
+    var problem = problem(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "Product quantity limit exceeded",
+      "Reduce the total quantity of this product in the order.",
+      "ORDER_PRODUCT_QUANTITY_LIMIT"
+    );
+
+    problem.setProperty("productId", exception.getProductId());
+    problem.setProperty("maxQuantity", exception.getMaxQuantity());
+    problem.setProperty("requestedQuantity", exception.getRequestedQuantity());
+
+    return problem;
+  }
+
+  @ExceptionHandler(OrderTotalQuantityLimitException.class)
+  public ProblemDetail handleTotalQuantityLimit(
+    OrderTotalQuantityLimitException exception
+  ) {
+    var problem = problem(
+      HttpStatus.UNPROCESSABLE_CONTENT,
+      "Total order quantity limit exceeded",
+      "Reduce the total quantity of items in the order.",
+      "ORDER_TOTAL_QUANTITY_LIMIT"
+    );
+
+    problem.setProperty("maxQuantity", exception.getMaxQuantity());
+    problem.setProperty("requestedQuantity", exception.getRequestedQuantity());
+
     return problem;
   }
 

@@ -33,6 +33,7 @@ describe('AdminProductEdit', () => {
 
   const product: AdminProductDetails = {
     digitalPriceInGrosz: 2900,
+    maxOrderQuantity: null,
     id: 'pattern-001',
     version: 0,
     slug: 'forest-dragon',
@@ -54,6 +55,21 @@ describe('AdminProductEdit', () => {
       },
     ],
   };
+
+  function physicalProduct(maxOrderQuantity: number | null): AdminProductDetails {
+    return {
+      ...product,
+      productType: 'physical',
+      digitalPriceInGrosz: null,
+      stockQuantity: 120,
+      maxOrderQuantity,
+      physicalConfiguration: {
+        category: 'Accessories',
+        priceInGrosz: 2900,
+        variantAttributes: [],
+      },
+    };
+  }
 
   beforeEach(async () => {
     result = new Subject<AdminProductDetails>();
@@ -144,6 +160,150 @@ describe('AdminProductEdit', () => {
 
     await fixture.whenStable();
   }
+
+  it('should hide the order quantity limit for digital products', async () => {
+    await respond(product);
+
+    expect(element.querySelector('#max-order-quantity')).toBeNull();
+
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request).not.toHaveProperty('maxOrderQuantity');
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+  });
+
+  it('should display an existing individual order quantity limit', async () => {
+    await respond(physicalProduct(30));
+
+    const input = element.querySelector<HTMLInputElement>('#max-order-quantity')!;
+
+    expect(input.value).toBe('30');
+  });
+
+  it('should display an empty field when inheriting the default limit', async () => {
+    await respond(physicalProduct(null));
+
+    const input = element.querySelector<HTMLInputElement>('#max-order-quantity')!;
+
+    expect(input.value).toBe('');
+  });
+
+  it('should submit a changed individual order quantity limit', async () => {
+    await respond(physicalProduct(30));
+
+    await fillField('max-order-quantity', '50');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request.maxOrderQuantity).toBe(50);
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+  });
+
+  it('should omit unchanged order quantity limit fields', async () => {
+    await respond(physicalProduct(30));
+
+    await fillField('product-name-pl', 'Nowa nazwa');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request).not.toHaveProperty('maxOrderQuantity');
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+  });
+
+  it('should reset the individual limit when the field is cleared', async () => {
+    await respond(physicalProduct(30));
+
+    await fillField('max-order-quantity', '');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request.resetOrderQuantityLimit).toBe(true);
+    expect(request).not.toHaveProperty('maxOrderQuantity');
+  });
+
+  it.each(['0', '-1', '1.5', 'abc', '2147483648'])(
+    'should reject invalid order quantity limit %s before saving',
+    async (value) => {
+      await respond(physicalProduct(30));
+
+      await fillField('max-order-quantity', value);
+      await submitForm();
+
+      expect(api.saveProduct).not.toHaveBeenCalled();
+
+      const input = element.querySelector<HTMLInputElement>('#max-order-quantity')!;
+
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+        'Podaj dodatnią liczbę całkowitą lub pozostaw pole puste.',
+      );
+
+      expect(element.querySelector<HTMLFieldSetElement>('.product-edit__fields')!.disabled).toBe(
+        false,
+      );
+    },
+  );
+
+  it('should allow correcting an invalid limit without reloading', async () => {
+    await respond(physicalProduct(30));
+
+    await fillField('max-order-quantity', '-5');
+    await submitForm();
+
+    expect(api.saveProduct).not.toHaveBeenCalled();
+
+    await fillField('max-order-quantity', '40');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledExactlyOnceWith(
+      product.id,
+      expect.objectContaining({ maxOrderQuantity: 40 }),
+      [],
+    );
+
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('should preserve the inherited limit after a successful reset', async () => {
+    await respond(physicalProduct(30));
+
+    await fillField('max-order-quantity', '');
+    await submitForm();
+
+    saveResult.next({
+      ...physicalProduct(null),
+      version: 1,
+    });
+    saveResult.complete();
+
+    await fixture.whenStable();
+
+    saveResult = new Subject<AdminProductDetails>();
+
+    await fillField('product-name-pl', 'Kolejna nazwa');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(2);
+
+    const request = api.saveProduct.mock.calls[1][1];
+
+    expect(request.expectedVersion).toBe(1);
+    expect(request).not.toHaveProperty('maxOrderQuantity');
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+  });
 
   it('should edit package dimensions and weight together with the physical product', async () => {
     const physical: AdminProductDetails = {
@@ -540,6 +700,63 @@ describe('AdminProductEdit', () => {
     );
     expect(element.querySelector<HTMLInputElement>('#product-price')!.value).toBe('29.00');
     expect(api.saveProduct).not.toHaveBeenCalled();
+  });
+
+  it.each(['sweatshirt', 'tshirt'] as const)(
+    'should update the shared order quantity limit for %s products',
+    async (productType) => {
+      await respond({
+        ...product,
+        productType,
+        digitalPriceInGrosz: null,
+        maxOrderQuantity: 30,
+      });
+
+      const input = element.querySelector<HTMLInputElement>('#max-order-quantity')!;
+
+      expect(input.value).toBe('30');
+      expect(element.querySelector('app-admin-product-variants')).not.toBeNull();
+
+      await fillField('max-order-quantity', '50');
+      await submitForm();
+
+      expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+      const request = api.saveProduct.mock.calls[0][1];
+
+      expect(request.maxOrderQuantity).toBe(50);
+      expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+      expect(request).not.toHaveProperty('stockQuantity');
+      expect(request).not.toHaveProperty('physicalPriceInGrosz');
+    },
+  );
+
+  it('should replace the inherited limit with an individual limit', async () => {
+    await respond(physicalProduct(null));
+
+    await fillField('max-order-quantity', '25');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request.maxOrderQuantity).toBe(25);
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
+  });
+
+  it('should preserve inheritance when the limit remains blank', async () => {
+    await respond(physicalProduct(null));
+
+    await fillField('product-name-pl', 'Zmieniona nazwa');
+    await submitForm();
+
+    expect(api.saveProduct).toHaveBeenCalledTimes(1);
+
+    const request = api.saveProduct.mock.calls[0][1];
+
+    expect(request).not.toHaveProperty('maxOrderQuantity');
+    expect(request).not.toHaveProperty('resetOrderQuantityLimit');
   });
 
   it('should omit the digital price for garments', async () => {

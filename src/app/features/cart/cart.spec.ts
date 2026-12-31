@@ -73,7 +73,7 @@ describe('Cart', () => {
     expect(productApi.checkQuantity).not.toHaveBeenCalled();
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
-    productApi.checkQuantity.mockReturnValueOnce(of({ maxQuantity: 4 }));
+    productApi.checkQuantity.mockReturnValueOnce(of({ maxQuantity: 4, reason: 'INSUFFICIENT_STOCK' as const }));
     input.value = '6';
     input.dispatchEvent(new Event('change'));
     await fixture.whenStable();
@@ -83,7 +83,7 @@ describe('Cart', () => {
     expect(cart.sweatshirts()[0]?.quantity).toBe(1);
     expect(input.value).toBe('1');
 
-    productApi.checkQuantity.mockReturnValueOnce(of({ maxQuantity: 4 }));
+    productApi.checkQuantity.mockReturnValueOnce(of({ maxQuantity: 4, reason: 'INSUFFICIENT_STOCK' as const }));
     input.value = '4';
     input.dispatchEvent(new Event('change'));
     await fixture.whenStable();

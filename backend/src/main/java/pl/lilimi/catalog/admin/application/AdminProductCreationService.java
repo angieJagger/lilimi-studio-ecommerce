@@ -61,6 +61,14 @@ public class AdminProductCreationService {
     }
 
     boolean digital = productType == ProductType.DIGITAL;
+
+    if (digital && request.maxOrderQuantity() != null) {
+      throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Digital products cannot have an individual order quantity limit"
+      );
+    }
+
     if (digital) {
       if (request.digitalPriceInGrosz() == null || digitalPackage == null
         || digitalPackage.isEmpty() || request.stockQuantity() != null) {
@@ -94,6 +102,7 @@ public class AdminProductCreationService {
     if (productType == ProductType.PHYSICAL) {
       product.changePhysicalConfiguration(request.physicalConfiguration());
       product.changeStockQuantity(request.stockQuantity());
+      product.changeMaxOrderQuantity(request.maxOrderQuantity());
     }
 
     try {

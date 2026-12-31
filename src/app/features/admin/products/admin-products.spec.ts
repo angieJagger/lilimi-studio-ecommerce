@@ -124,6 +124,9 @@ describe('AdminProducts', () => {
       await fixture.whenStable();
 
       const form = element.querySelector<HTMLFormElement>('form')!;
+
+      expect(form.querySelector('[name="maxOrderQuantity"]')).toBeNull();
+
       form.querySelector<HTMLInputElement>('[name="namePl"]')!.value = 'Haft polne kwiaty';
       form.querySelector<HTMLTextAreaElement>('[name="descriptionPl"]')!.value =
         'Wzór haftu.';
@@ -156,7 +159,7 @@ describe('AdminProducts', () => {
       );
     });
 
-  it('should create a physical product with a single price and stock quantity', async () => {
+  async function preparePhysicalProductForm(): Promise<HTMLFormElement> {
     api.createProduct.mockReturnValueOnce(new Subject<AdminProductSummary>().asObservable());
     await respond(page);
 
@@ -177,28 +180,90 @@ describe('AdminProducts', () => {
     form.querySelector<HTMLInputElement>('[name="packageLength"]')!.value = '12,5';
     form.querySelector<HTMLInputElement>('[name="packageWeight"]')!.value = '0,08';
     form.querySelector<HTMLInputElement>('[name="namePl"]')!.value = 'Breloczek';
-    form.querySelector<HTMLTextAreaElement>('[name="descriptionPl"]')!.value = 'Breloczek z haftem.';
+    form.querySelector<HTMLTextAreaElement>('[name="descriptionPl"]')!.value =
+      'Breloczek z haftem.';
     form.querySelector<HTMLInputElement>('[name="nameEn"]')!.value = 'Keyring';
-    form.querySelector<HTMLTextAreaElement>('[name="descriptionEn"]')!.value = 'An embroidered keyring.';
+    form.querySelector<HTMLTextAreaElement>('[name="descriptionEn"]')!.value =
+      'An embroidered keyring.';
+
+    return form;
+  }
+
+  it('should create a physical product with a single price and stock quantity', async () => {
+    const form = await preparePhysicalProductForm();
 
     form.requestSubmit();
 
-    expect(api.createProduct).toHaveBeenCalledExactlyOnceWith({
-      productType: 'physical',
-      pl: { name: 'Breloczek', description: 'Breloczek z haftem.' },
-      en: { name: 'Keyring', description: 'An embroidered keyring.' },
-      productCode: undefined,
-      madeToOrder: false,
-      personalizationAvailable: false,
-      stockQuantity: 4,
-      physicalConfiguration: {
-        category: 'Breloczki',
-        priceInGrosz: 2490,
-        variantAttributes: [],
-        shippingPackage: { lengthCm: 12.5, widthCm: null, heightCm: null, weightKg: 0.08 },
+    expect(api.createProduct).toHaveBeenCalledExactlyOnceWith(
+      {
+        productType: 'physical',
+        pl: { name: 'Breloczek', description: 'Breloczek z haftem.' },
+        en: { name: 'Keyring', description: 'An embroidered keyring.' },
+        productCode: undefined,
+        madeToOrder: false,
+        personalizationAvailable: false,
+        stockQuantity: 4,
+        physicalConfiguration: {
+          category: 'Breloczki',
+          priceInGrosz: 2490,
+          variantAttributes: [],
+          shippingPackage: { lengthCm: 12.5, widthCm: null, heightCm: null, weightKg: 0.08 },
+        },
       },
-    }, [], undefined);
+      [],
+      undefined,
+    );
   });
+
+  it('should submit an individual order quantity limit', async () => {
+    const form = await preparePhysicalProductForm();
+
+    form.querySelector<HTMLInputElement>('[name="maxOrderQuantity"]')!.value = '30';
+
+    form.requestSubmit();
+
+    expect(api.createProduct).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        productType: 'physical',
+        maxOrderQuantity: 30,
+      }),
+      [],
+      undefined,
+    );
+  });
+
+  it('should omit the individual limit when the field is blank', async () => {
+    const form = await preparePhysicalProductForm();
+
+    const input = form.querySelector<HTMLInputElement>('[name="maxOrderQuantity"]')!;
+
+    expect(input.value).toBe('');
+
+    form.requestSubmit();
+
+    expect(api.createProduct).toHaveBeenCalledTimes(1);
+    expect(api.createProduct.mock.calls[0][0]).not.toHaveProperty('maxOrderQuantity');
+  });
+
+  it.each(['0', '-1', '1.5', 'abc', '2147483648'])(
+    'should prevent product creation for invalid order quantity limit %s',
+    async (value) => {
+      const form = await preparePhysicalProductForm();
+
+      const input = form.querySelector<HTMLInputElement>('[name="maxOrderQuantity"]')!;
+
+      input.value = value;
+      form.requestSubmit();
+
+      await fixture.whenStable();
+
+      expect(api.createProduct).not.toHaveBeenCalled();
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(form.querySelector('[role="alert"]')?.textContent).toContain(
+        'Podaj dodatnią liczbę całkowitą lub pozostaw pole puste.',
+      );
+    },
+  );
 
   it('should preview selected images and release them when the form closes', async () => {
     const createObjectURL = vi.fn()

@@ -202,6 +202,11 @@
       "tote": "Torba",
       "physical": "Produkt fizyczny"
     },
+    "orderQuantityLimit": {
+      "label": "Maksymalna liczba sztuk w zamówieniu",
+      "hint": "Pozostaw puste, aby zastosować domyślny limit sklepu. Limit obejmuje wszystkie warianty tego produktu łącznie.",
+      "invalid": "Podaj dodatnią liczbę całkowitą lub pozostaw pole puste."
+    },
     "create": {
       "addProduct": "Dodaj produkt",
       "chooseType": "Jaki produkt chcesz dodać?",

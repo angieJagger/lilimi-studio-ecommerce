@@ -2,6 +2,7 @@ package pl.lilimi.order.application;
 
 import pl.lilimi.order.api.OrderItemRequest;
 import pl.lilimi.catalog.GarmentVariant;
+import pl.lilimi.catalog.OrderQuantityPolicy;
 
 import java.util.Objects;
 
@@ -36,8 +37,9 @@ public record PricedOrderItem(
       throw new IllegalArgumentException("Invalid order item quantity");
     }
 
-    if (item instanceof OrderItemRequest.Digital && quantity != 1) {
-      throw new IllegalArgumentException("Digital quantity must be one");
+    if (item instanceof OrderItemRequest.Digital
+      && quantity != OrderQuantityPolicy.DIGITAL_PRODUCT_QUANTITY) {
+      throw new IllegalArgumentException("Invalid digital product quantity");
     }
   }
 

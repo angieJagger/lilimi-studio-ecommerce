@@ -6,6 +6,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { finalize } from 'rxjs';
 import { AdminProductApiService } from './admin-product-api.service';
 import { AdminProductVariants } from './admin-product-variants';
+import { parseOrderQuantityLimit } from './order-quantity-limit';
 import type {
   AdminProductPage,
   AdminProductSummary,
@@ -142,6 +143,13 @@ export class AdminProducts {
         return;
       }
 
+      const quantityLimit = parseOrderQuantityLimit(field('maxOrderQuantity'));
+
+      if (!quantityLimit.valid) {
+        this.draftErrorKey.set('adminProducts.orderQuantityLimit.invalid');
+        return;
+      }
+
       const measurement = (name: string) => {
         const value = field(name);
         return value ? Number(value.replace(',', '.')) : null;
@@ -158,21 +166,27 @@ export class AdminProducts {
         return;
       }
 
-      this.submitDraft({
-        ...request,
-        stockQuantity,
-        physicalConfiguration: {
-          ...(measurements.some((value) => value !== null) ? { shippingPackage } : {}),
-          category: field('physicalCategory') || null,
-          priceInGrosz: price,
-          variantAttributes: hasVariants
-            ? this.variantAttributeIds().map((id) => ({
-                name: field(`attribute-name-${id}`),
-                values: field(`attribute-values-${id}`).split(',').map((value) => value.trim()),
-              }))
-            : [],
+      this.submitDraft(
+        {
+          ...request,
+          stockQuantity,
+          ...(quantityLimit.value !== null ? { maxOrderQuantity: quantityLimit.value } : {}),
+          physicalConfiguration: {
+            ...(measurements.some((value) => value !== null) ? { shippingPackage } : {}),
+            category: field('physicalCategory') || null,
+            priceInGrosz: price,
+            variantAttributes: hasVariants
+              ? this.variantAttributeIds().map((id) => ({
+                  name: field(`attribute-name-${id}`),
+                  values: field(`attribute-values-${id}`)
+                    .split(',')
+                    .map((value) => value.trim()),
+                }))
+              : [],
+          },
         },
-      }, images);
+        images,
+      );
       return;
     }
 

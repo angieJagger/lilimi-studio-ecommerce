@@ -20,7 +20,12 @@ import {
   takeUntil,
 } from 'rxjs';
 import { AdminProductApiService } from './admin-product-api.service';
-import type { AdminProductDetails, ShippingPackage } from './admin-product.model';
+import type {
+  AdminProductDetails,
+  OrderQuantityLimitChange,
+  ShippingPackage,
+} from './admin-product.model';
+import { parseOrderQuantityLimit } from './order-quantity-limit';
 import { AdminProductImages } from './admin-product-images';
 import { AdminDigitalProductPackages } from './admin-digital-product-packages';
 
@@ -43,8 +48,8 @@ interface ProductPriceModel {
     FormField,
     AdminProductVariants,
     AdminProductImages,
-    AdminDigitalProductPackages
-],
+    AdminDigitalProductPackages,
+  ],
   templateUrl: './admin-product-edit.html',
   styleUrl: './admin-product-edit.scss',
 })
@@ -242,14 +247,23 @@ export class AdminProductEdit {
     }
     const stockInput = form.elements.namedItem('stockQuantity') as HTMLInputElement | null;
     const stockQuantity = stockInput?.value ? stockInput.valueAsNumber : undefined;
-    if (stockInput && (!stockInput.validity.valid || (product.stockQuantity != null && stockQuantity === undefined))) {
+    if (
+      stockInput &&
+      (!stockInput.validity.valid || (product.stockQuantity != null && stockQuantity === undefined))
+    ) {
       this.saveErrorKey.set('adminProducts.edit.errors.invalidRequest');
       stockInput.focus();
       return;
     }
 
-    const shippingInputs = this.shippingFields.map(({ key }) =>
-      form.elements.namedItem(key) as HTMLInputElement | null,
+    const quantityLimitChange = this.getOrderQuantityLimitChange(form, product);
+
+    if (quantityLimitChange === null) {
+      return;
+    }
+
+    const shippingInputs = this.shippingFields.map(
+      ({ key }) => form.elements.namedItem(key) as HTMLInputElement | null,
     );
     const invalidShippingInput = shippingInputs.find((input) => input && !input.validity.valid);
     if (invalidShippingInput) {
@@ -261,14 +275,15 @@ export class AdminProductEdit {
       const input = form.elements.namedItem(key) as HTMLInputElement | null;
       return input?.value ? input.valueAsNumber : null;
     };
-    const shippingPackage: ShippingPackage | undefined = product.productType === 'physical'
-      ? {
-          lengthCm: shippingValue('lengthCm'),
-          widthCm: shippingValue('widthCm'),
-          heightCm: shippingValue('heightCm'),
-          weightKg: shippingValue('weightKg'),
-        }
-      : undefined;
+    const shippingPackage: ShippingPackage | undefined =
+      product.productType === 'physical'
+        ? {
+            lengthCm: shippingValue('lengthCm'),
+            widthCm: shippingValue('widthCm'),
+            heightCm: shippingValue('heightCm'),
+            weightKg: shippingValue('weightKg'),
+          }
+        : undefined;
 
     const changes = editor.buildChanges();
     const vatInput = form.elements.namedItem('vatRate') as HTMLInputElement | null;
@@ -288,21 +303,28 @@ export class AdminProductEdit {
           expectedVersion: product.version,
           vatRate,
           details: {
-            entries: productDetailFields(product.productType === 'digital').map(({ key }) => ({
-              key,
-              pl: String(new FormData(form).get('detail-' + key + '-pl') ?? '').trim(),
-              en: String(new FormData(form).get('detail-' + key + '-en') ?? '').trim(),
-            })).filter((entry) => entry.pl !== '' || entry.en !== ''),
+            entries: productDetailFields(product.productType === 'digital')
+              .map(({ key }) => ({
+                key,
+                pl: String(new FormData(form).get('detail-' + key + '-pl') ?? '').trim(),
+                en: String(new FormData(form).get('detail-' + key + '-en') ?? '').trim(),
+              }))
+              .filter((entry) => entry.pl !== '' || entry.en !== ''),
           },
-          ...(product.productType !== 'digital' ? {
-            madeToOrder: new FormData(form).has('madeToOrder'),
-            personalizationAvailable: new FormData(form).has('personalizationAvailable'),
-          } : {}),
+          ...(product.productType !== 'digital'
+            ? {
+                madeToOrder: new FormData(form).has('madeToOrder'),
+                personalizationAvailable: new FormData(form).has('personalizationAvailable'),
+              }
+            : {}),
           pl: { name: model.plName.trim(), description: model.plDescription.trim() },
           en: { name: model.enName.trim(), description: model.enDescription.trim() },
           digitalPriceInGrosz: product.productType === 'digital' ? price : null,
-          ...(product.productType === 'physical' && price !== null ? { physicalPriceInGrosz: price } : {}),
+          ...(product.productType === 'physical' && price !== null
+            ? { physicalPriceInGrosz: price }
+            : {}),
           ...(stockQuantity !== undefined ? { stockQuantity } : {}),
+          ...quantityLimitChange,
           ...(shippingPackage !== undefined ? { shippingPackage } : {}),
           images: changes.images,
         },
@@ -327,9 +349,12 @@ export class AdminProductEdit {
   }
 
   protected hasBlockingSaveError(): boolean {
+    const error = this.saveErrorKey();
+
     return (
-      this.saveErrorKey() !== null &&
-      this.saveErrorKey() !== 'adminProducts.edit.errors.invalidRequest'
+      error !== null &&
+      error !== 'adminProducts.edit.errors.invalidRequest' &&
+      error !== 'adminProducts.orderQuantityLimit.invalid'
     );
   }
 
@@ -341,6 +366,37 @@ export class AdminProductEdit {
   protected cancelChanges(): void {
     if (this.isSaving()) return;
     this.retry();
+  }
+
+  private getOrderQuantityLimitChange(
+    form: HTMLFormElement,
+    product: AdminProductDetails,
+  ): OrderQuantityLimitChange | null {
+    if (product.productType === 'digital') {
+      return {};
+    }
+
+    const input = form.elements.namedItem('maxOrderQuantity');
+
+    if (!(input instanceof HTMLInputElement)) {
+      return {};
+    }
+
+    const result = parseOrderQuantityLimit(input.value);
+
+    if (!result.valid) {
+      this.saveErrorKey.set('adminProducts.orderQuantityLimit.invalid');
+      input.focus();
+      return null;
+    }
+
+    if (result.value === product.maxOrderQuantity) {
+      return {};
+    }
+
+    return result.value === null
+      ? { resetOrderQuantityLimit: true }
+      : { maxOrderQuantity: result.value };
   }
 
   private parsePriceInGrosz(input: string): number | null {

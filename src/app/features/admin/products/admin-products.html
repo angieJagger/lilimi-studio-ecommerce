@@ -123,6 +123,19 @@
                   {{ 'adminProducts.create.stockQuantity' | transloco }}
                   <input name="stockQuantity" type="number" min="0" max="2147483647" step="1" required />
                 </label>
+
+                <label class="product-draft-field">
+                  {{ 'adminProducts.orderQuantityLimit.label' | transloco }}
+                  <input name="maxOrderQuantity" type="text" inputmode="numeric" autocomplete="off"
+                    aria-describedby="create-order-quantity-limit-hint" [attr.aria-invalid]="
+                      draftErrorKey() === 'adminProducts.orderQuantityLimit.invalid'
+                        ? 'true'
+                        : null
+                    " />
+                  <small id="create-order-quantity-limit-hint">
+                    {{ 'adminProducts.orderQuantityLimit.hint' | transloco }}
+                  </small>
+                </label>
                 @if (hasVariants()) {
                   <p>{{ 'adminProducts.create.sharedVariantPrice' | transloco }}</p>
                 }

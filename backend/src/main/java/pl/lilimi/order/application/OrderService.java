@@ -34,6 +34,7 @@ public class OrderService {
   private final OrderItemRepository orderItemRepository;
   private final DigitalProductPackageRepository digitalPackages;
   private final ProductRepository products;
+  private final OrderQuantityValidator quantityValidator;
 
   public OrderService(
     OrderPricingService pricingService,
@@ -41,7 +42,8 @@ public class OrderService {
     OrderRepository orderRepository,
     OrderItemRepository orderItemRepository,
     DigitalProductPackageRepository digitalPackages,
-    ProductRepository products
+    ProductRepository products,
+    OrderQuantityValidator quantityValidator
   ) {
     this.pricingService = pricingService;
     this.deliveryService = deliveryService;
@@ -49,6 +51,7 @@ public class OrderService {
     this.orderItemRepository = orderItemRepository;
     this.digitalPackages = digitalPackages;
     this.products = products;
+    this.quantityValidator = quantityValidator;
   }
 
   @Transactional
@@ -71,6 +74,9 @@ public class OrderService {
     Long expectedTotal
   ) {
     var physicalProducts = lockPhysicalProducts(request.items());
+
+    quantityValidator.validate(request.items(), physicalProducts);
+
     var pricedItems = pricingService.priceItems(
       request.items(),
       request.language()

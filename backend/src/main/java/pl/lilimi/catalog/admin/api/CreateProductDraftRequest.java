@@ -22,14 +22,15 @@ public record CreateProductDraftRequest(
   @Positive Integer digitalPriceInGrosz,
   @PositiveOrZero Integer stockQuantity,
   Boolean madeToOrder,
-  Boolean personalizationAvailable
+  Boolean personalizationAvailable,
+  @Positive Integer maxOrderQuantity
 ) {
   public CreateProductDraftRequest(UpdateProductTranslationRequest pl,
       UpdateProductTranslationRequest en, String productType, String productCode,
       PhysicalDraftConfiguration physicalConfiguration, Integer digitalPriceInGrosz,
       Integer stockQuantity) {
     this(pl, en, productType, productCode, physicalConfiguration,
-        digitalPriceInGrosz, stockQuantity, null, null);
+      digitalPriceInGrosz, stockQuantity, null, null, null);
   }
 
   public CreateProductDraftRequest {

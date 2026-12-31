@@ -105,6 +105,52 @@ class ShopConfigurationTest {
     });
   }
 
+  @Test
+  void shouldLoadDefaultOrderLimits() {
+    contextRunner.run(context -> {
+      assertThat(context).hasNotFailed();
+
+      var limits = context.getBean(OrderLimitProperties.class);
+
+      assertThat(limits.maxItemQuantity()).isEqualTo(100);
+      assertThat(limits.maxTotalQuantity()).isEqualTo(500);
+    });
+  }
+
+  @Test
+  void shouldAllowCustomOrderLimits() {
+    contextRunner
+      .withPropertyValues(
+        "ORDER_MAX_ITEM_QUANTITY=25",
+        "ORDER_MAX_TOTAL_QUANTITY=150"
+      )
+      .run(context -> {
+        assertThat(context).hasNotFailed();
+
+        var limits = context.getBean(OrderLimitProperties.class);
+
+        assertThat(limits.maxItemQuantity()).isEqualTo(25);
+        assertThat(limits.maxTotalQuantity()).isEqualTo(150);
+      });
+  }
+
+  @Test
+  void shouldAllowEqualItemAndTotalQuantityLimits() {
+    contextRunner
+      .withPropertyValues(
+        "lilimi.shop.order-limits.max-item-quantity=50",
+        "lilimi.shop.order-limits.max-total-quantity=50"
+      )
+      .run(context -> {
+        assertThat(context).hasNotFailed();
+
+        var limits = context.getBean(OrderLimitProperties.class);
+
+        assertThat(limits.maxItemQuantity()).isEqualTo(50);
+        assertThat(limits.maxTotalQuantity()).isEqualTo(50);
+      });
+  }
+
   @ParameterizedTest
   @CsvSource({
     "lilimi.shop.name=, name",
@@ -116,7 +162,12 @@ class ShopConfigurationTest {
     "lilimi.mail.inquiry-confirmation.recovery-batch-size=0, recoveryBatchSize",
     "lilimi.mail.inquiry-confirmation.recovery-batch-size=501, recoveryBatchSize",
     "lilimi.mail.inquiry-confirmation.recipient-limit-per-hour=0, recipientLimitPerHour",
-    "lilimi.mail.inquiry-confirmation.recipient-limit-per-hour=-1, recipientLimitPerHour"
+    "lilimi.mail.inquiry-confirmation.recipient-limit-per-hour=-1, recipientLimitPerHour",
+    "lilimi.shop.order-limits.max-item-quantity=0, maxItemQuantity",
+    "lilimi.shop.order-limits.max-item-quantity=-1, maxItemQuantity",
+    "lilimi.shop.order-limits.max-total-quantity=0, maxTotalQuantity",
+    "lilimi.shop.order-limits.max-total-quantity=-1, maxTotalQuantity",
+    "lilimi.shop.order-limits.max-item-quantity=501, quantityLimitConsistent"
   })
   void shouldRejectInvalidConfiguration(
     String property,

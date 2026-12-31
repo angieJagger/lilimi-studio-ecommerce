@@ -20,14 +20,16 @@ public record SaveProductRequest(
   Boolean madeToOrder,
   Boolean personalizationAvailable,
   @Valid pl.lilimi.catalog.ProductDetails details,
-  @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(100) Integer vatRate
+  @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(100) Integer vatRate,
+  @Positive Integer maxOrderQuantity,
+  Boolean resetOrderQuantityLimit
 ) {
   public SaveProductRequest(Long expectedVersion, UpdateProductTranslationRequest pl,
       UpdateProductTranslationRequest en, Integer digitalPriceInGrosz,
       Integer physicalPriceInGrosz, Integer stockQuantity, ShippingPackage shippingPackage,
       List<SaveProductImageRequest> images) {
     this(expectedVersion, pl, en, digitalPriceInGrosz, physicalPriceInGrosz,
-        stockQuantity, shippingPackage, images, null, null, null, null);
+      stockQuantity, shippingPackage, images, null, null, null, null, null, null);
   }
 
   public SaveProductRequest(Long expectedVersion, UpdateProductTranslationRequest pl,
@@ -35,6 +37,7 @@ public record SaveProductRequest(
       Integer physicalPriceInGrosz, Integer stockQuantity, ShippingPackage shippingPackage,
       List<SaveProductImageRequest> images, Boolean madeToOrder, Boolean personalizationAvailable) {
     this(expectedVersion, pl, en, digitalPriceInGrosz, physicalPriceInGrosz,
-        stockQuantity, shippingPackage, images, madeToOrder, personalizationAvailable, null, null);
+      stockQuantity, shippingPackage, images, madeToOrder, personalizationAvailable,
+      null, null, null, null);
   }
 }
