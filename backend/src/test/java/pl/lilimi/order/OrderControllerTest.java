@@ -489,40 +489,64 @@ class OrderControllerTest {
     int productLimit
   ) throws Exception {
 
+    record VariantSnapshot(
+      UUID id,
+      long variantVersion,
+      long stockVersion
+    ) {
+    }
+
     var product = productRepository.findById("embroidered-002")
       .orElseThrow();
 
     product.changeMaxOrderQuantity(productLimit);
     productRepository.saveAndFlush(product);
 
-    var variantId = jdbc.queryForObject("""
-    SELECT id FROM garment_variants
-    WHERE product_id = 'embroidered-002'
-      AND pattern_id = 'pattern-001'
-      AND fit = 'men'
-      AND size = 'M'
-      AND color = 'black'
-      AND embroidery_option_id = 'large-back'
-    """, UUID.class);
+    var variant = jdbc.queryForObject("""
+        SELECT
+          v.id,
+          v.version AS variant_version,
+          s.version AS stock_version
+        FROM garment_variants v
+        JOIN garment_stock s ON s.id = v.stock_id
+        WHERE v.product_id = 'embroidered-002'
+          AND v.pattern_id = 'pattern-001'
+          AND v.fit = 'men'
+          AND v.size = 'M'
+          AND v.color = 'black'
+          AND v.embroidery_option_id = 'large-back'
+        """,
+      (rs, _) -> new VariantSnapshot(
+        rs.getObject("id", UUID.class),
+        rs.getLong("variant_version"),
+        rs.getLong("stock_version")
+      )
+    );
 
-    assertThat(variantId).isNotNull();
+    assertThat(variant).isNotNull();
 
     mockMvc.perform(patch(
-        "/api/admin/products/embroidered-002/variants/{id}", variantId)
+        "/api/admin/products/embroidered-002/variants/{id}",
+        variant.id())
         .with(verifiedAdmin("admin@example.com"))
         .with(csrf())
         .contentType(MediaType.APPLICATION_JSON)
         .content("""
-        {
-          "priceInGrosz": 16900,
-          "stockQuantity": 10,
-          "active": true,
-          "expectedVersion": 0
-        }
-        """))
+          {
+            "priceInGrosz": 16900,
+            "stockQuantity": 10,
+            "active": true,
+            "expectedVersion": %d,
+            "expectedStockVersion": %d
+          }
+          """.formatted(
+          variant.variantVersion(),
+          variant.stockVersion()
+        )))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(10));
-    return variantId;
+
+    return variant.id();
   }
 
   @Test
