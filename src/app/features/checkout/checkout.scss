@@ -227,6 +227,11 @@
 
 .checkout__summary a:not(.button) {
   color: var(--text-primary);
+
+  &:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 3px;
+  }
 }
 
 .checkout__confirmation {

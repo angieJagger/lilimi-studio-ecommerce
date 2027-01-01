@@ -4,7 +4,6 @@ import { finalize, timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MAX_CART_ITEM_QUANTITY } from '../../cart/cart-item.model';
 import { getGarmentCartQuantities } from '../../cart/cart-product-quantities';
-
 import {
   EmbroideryOptionId,
   garmentColors,
@@ -23,8 +22,8 @@ import type { EmbroideryOption } from '../embroidered-product-options';
 import type { EmbroideredProduct } from '../product.model';
 import type { VariantsSource } from '../sweatshirt-variants.service';
 import { ProductCatalogService } from '../product-catalog.service';
-
-
+import type { QuantityLimit } from '../quantity-limit.model';
+import { getProductLimitFeedback } from '../product-limit-feedback';
 @Component({
   selector: 'app-sweatshirt-configurator',
   imports: [TranslocoPipe, RouterLink, FormsModule],
@@ -42,13 +41,52 @@ export class SweatshirtConfigurator {
   private readonly productApi = inject(ProductApiService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly isCheckingStock = signal(false);
-  protected readonly rejectedStock = linkedSignal({
+  protected readonly rejectedLimit = linkedSignal({
     source: () => ({
+      productId: this.product().id,
       variantId: this.selectedVariant()?.id,
       items: this.cart.sweatshirts(),
     }),
-    computation: (): number | null => null,
+    computation: (): QuantityLimit | 'NOT_FOUND' | null => null,
   });
+
+  protected readonly quantityFeedback = computed(() => {
+    const limit = this.rejectedLimit();
+    const variant = this.selectedVariant();
+
+    if (!limit || limit === 'NOT_FOUND' || !variant) {
+      return null;
+    }
+
+    if (limit.reason === 'PRODUCT_LIMIT') {
+      const { productQuantity, stockQuantity } = getGarmentCartQuantities(
+        this.cart.sweatshirts(),
+        this.product().id,
+        variant,
+      );
+
+      return getProductLimitFeedback(limit.maxQuantity, productQuantity - stockQuantity);
+    }
+
+    if (limit.maxQuantity === 0) {
+      return null;
+    }
+
+    return {
+      key: 'cart.stockLimit',
+      max: limit.maxQuantity,
+    };
+  });
+
+  protected readonly additionBlocked = computed(
+    () =>
+      !this.configurationComplete() ||
+      this.variantUnavailable() ||
+      this.quantityLimitReached() ||
+      this.rejectedLimit() !== null ||
+      this.isCheckingStock(),
+  );
+
   protected readonly stockCheckFailed = linkedSignal({
     source: () => this.selectedVariant()?.id,
     computation: () => false,
@@ -114,12 +152,7 @@ export class SweatshirtConfigurator {
   protected addToCart(): void {
     const variant = this.selectedVariant();
 
-    if (
-      !variant ||
-      this.variantUnavailable() ||
-      this.isCheckingStock() ||
-      this.quantityLimitReached()
-    ) {
+    if (!variant || this.additionBlocked()) {
       return;
     }
 
@@ -131,7 +164,7 @@ export class SweatshirtConfigurator {
     const { productQuantity, stockQuantity } = getQuantities();
     const otherStockQuantity = productQuantity - stockQuantity;
 
-    this.rejectedStock.set(null);
+    this.rejectedLimit.set(null);
     this.stockCheckFailed.set(false);
     this.isCheckingStock.set(true);
 
@@ -159,7 +192,7 @@ export class SweatshirtConfigurator {
           }
 
           if (limit) {
-            this.rejectedStock.set(limit.maxQuantity);
+            this.rejectedLimit.set(limit);
             return;
           }
 
@@ -180,7 +213,7 @@ export class SweatshirtConfigurator {
           }
 
           if (error instanceof HttpErrorResponse && error.status === 404) {
-            this.rejectedStock.set(0);
+            this.rejectedLimit.set('NOT_FOUND');
           } else {
             this.stockCheckFailed.set(true);
           }
@@ -307,9 +340,15 @@ export class SweatshirtConfigurator {
       ),
   );
 
-  protected readonly variantUnavailable = computed(
-    () => this.selectedVariant()?.available === false || this.rejectedStock() === 0,
-  );
+  protected readonly variantUnavailable = computed(() => {
+    const limit = this.rejectedLimit();
+
+    return (
+      this.selectedVariant()?.available === false ||
+      limit === 'NOT_FOUND' ||
+      (limit?.reason === 'INSUFFICIENT_STOCK' && limit.maxQuantity === 0)
+    );
+  });
 
   protected readonly selectedSize = linkedSignal<readonly string[], string>({
     source: this.availableSizes,

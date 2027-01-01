@@ -11,11 +11,11 @@
         </h2>
 
         @if (order.paymentsEnabled) {
-        <p>
-          <output>
-            {{ (paymentStatusKey() ?? 'checkoutPayment.orderCreated') | transloco }}
-          </output>
-        </p>
+          <p>
+            <output>
+              {{ paymentStatusKey() ?? 'checkoutPayment.orderCreated' | transloco }}
+            </output>
+          </p>
         }
 
         <p>
@@ -406,15 +406,94 @@
           }
 
           @if (checkoutStep() === 'review') {
-            @if (orderStockLimit(); as limit) {
-              <p role="alert">{{ limit.productName }} — {{ (limit.max === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit') | transloco: { max: limit.max } }}</p>
+            @if (orderQuantityIssue(); as issue) {
+              @let productLabel =
+                issueProductName() ?? ('checkout.orderErrors.unknownProduct' | transloco);
+              <p role="alert">
+                @switch (issue.kind) {
+                  @case ('stock') {
+                    <strong>
+                      {{ productLabel }}
+
+                      @if (issueVariantConfiguration(); as configuration) {
+                        — {{ 'configurator.fits.' + configuration.fit | transloco }} ·
+                        {{ configuration.size }} ·
+                        {{ 'configurator.colors.' + configuration.color | transloco }}
+                      }
+                    </strong>
+
+                    <br />
+
+                    @switch (issue.maxQuantity) {
+                      @case (0) {
+                        {{ 'checkout.orderErrors.stockUnavailable' | transloco }}
+                      }
+                      @case (1) {
+                        {{
+                          'checkout.orderErrors.stockLimitOne'
+                            | transloco: { maxQuantity: issue.maxQuantity }
+                        }}
+                      }
+                      @default {
+                        {{
+                          'checkout.orderErrors.stockLimit'
+                            | transloco: { maxQuantity: issue.maxQuantity }
+                        }}
+                      }
+                    }
+                  }
+
+                  @case ('product') {
+                    <strong>{{ productLabel }}</strong>
+
+                    <br />
+
+                    {{
+                      (issue.maxQuantity === 1
+                        ? 'checkout.orderErrors.productQuantityLimitOne'
+                        : 'checkout.orderErrors.productQuantityLimit'
+                      )
+                        | transloco
+                          : {
+                              requestedQuantity: issue.requestedQuantity,
+                              maxQuantity: issue.maxQuantity,
+                            }
+                    }}
+                  }
+
+                  @case ('total') {
+                    <strong>
+                      {{ 'checkout.orderErrors.totalQuantityLimitTitle' | transloco }}
+                    </strong>
+
+                    <br />
+
+                    {{
+                      (issue.maxQuantity === 1
+                        ? 'checkout.orderErrors.totalQuantityLimitOne'
+                        : 'checkout.orderErrors.totalQuantityLimit'
+                      )
+                        | transloco
+                          : {
+                              requestedQuantity: issue.requestedQuantity,
+                              maxQuantity: issue.maxQuantity,
+                            }
+                    }}
+                  }
+                }
+              </p>
             }
 
             @if (isGuestCheckout()) {
-            <app-turnstile-widget action="checkout" [language]="language()" (stateChange)="turnstileState.set($event)" />
+              <app-turnstile-widget
+                action="checkout"
+                [language]="language()"
+                (stateChange)="turnstileState.set($event)"
+              />
             }
 
             <button
+              #submitButton
               class="button button--primary"
               type="button"
               [disabled]="isSubmitting() || !canContinue() || !canSubmitOrder()"
@@ -427,7 +506,7 @@
             </button>
           }
 
-          <a [routerLink]="['/', language(), 'cart']">
+          <a #cartLink [routerLink]="['/', language(), 'cart']">
             {{ 'checkout.backToCart' | transloco }}
           </a>
         </aside>

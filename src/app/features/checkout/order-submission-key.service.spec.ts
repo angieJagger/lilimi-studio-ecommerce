@@ -24,7 +24,7 @@ describe('OrderSubmissionKeyService', () => {
     ],
   };
 
-  const physicalRequest = (options: Record<string, string>): CreateOrderRequest => ({
+  const physicalRequest = (options: Record<string, string>, quantity = 1): CreateOrderRequest => ({
     ...request,
     delivery: {
       kind: 'courier',
@@ -41,7 +41,7 @@ describe('OrderSubmissionKeyService', () => {
         kind: 'physical',
         productId: 'physical-001',
         options,
-        quantity: 1,
+        quantity,
       },
     ],
   });
@@ -137,6 +137,31 @@ describe('OrderSubmissionKeyService', () => {
     expect(first).toBe(firstKey);
     expect(second).toBe(secondKey);
     expect(second).not.toBe(first);
+  });
+
+  it('should rotate the submission key after a quantity change and reuse it for an unchanged retry', async () => {
+    digest
+      .mockResolvedValueOnce(new Uint8Array(32).fill(1).buffer)
+      .mockResolvedValueOnce(new Uint8Array(32).fill(2).buffer)
+      .mockResolvedValueOnce(new Uint8Array(32).fill(2).buffer);
+
+    const service = new OrderSubmissionKeyService();
+    const options = { Color: 'Green', Size: 'M' };
+
+    const originalKey = await service.getKey(physicalRequest(options, 3));
+    const correctedKey = await service.getKey(physicalRequest(options, 2));
+    const retryKey = await service.getKey(physicalRequest(options, 2));
+
+    expect(digest).toHaveBeenCalledTimes(3);
+    expect(digest.mock.calls[0][1]).not.toEqual(digest.mock.calls[1][1]);
+    expect(digest.mock.calls[1][1]).toEqual(digest.mock.calls[2][1]);
+
+    expect(originalKey).toBe(firstKey);
+    expect(correctedKey).toBe(secondKey);
+    expect(correctedKey).not.toBe(originalKey);
+    expect(retryKey).toBe(correctedKey);
+
+    expect(randomUUID).toHaveBeenCalledTimes(2);
   });
 
   it('should ignore malformed stored data', async () => {

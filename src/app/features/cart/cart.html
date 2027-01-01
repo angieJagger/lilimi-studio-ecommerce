@@ -149,7 +149,7 @@
               </div>
             </fieldset>
 
-            @if (quantityFeedback(line.variantId ?? line.item.productId); as feedback) {
+            @if (quantityFeedback(line.variantId ?? line.item.productId, line.key, line.item.quantity); as feedback) {
               <p role="alert">{{ feedback.key | transloco: { max: feedback.max } }}</p>
             }
 
@@ -192,7 +192,7 @@
                     [disabled]="!canIncreaseQuantity(line.item)" (click)="changeQuantity(line.key, line.item, line.product?.slug, line.item.quantity + 1)">+</button>
                 </div>
               </fieldset>
-              @if (quantityFeedback(line.item.productId); as feedback) {
+              @if (quantityFeedback(line.item.productId, line.key, line.item.quantity); as feedback) {
                 <p role="alert">{{ feedback.key | transloco: { max: feedback.max } }}</p>
               }
               <button class="cart__remove" type="button" (click)="cart.removePhysical(line.key)">

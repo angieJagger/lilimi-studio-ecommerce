@@ -5,10 +5,19 @@ export interface CartProductQuantities {
   readonly stockQuantity: number;
 }
 
+type GarmentStockConfiguration = Pick<SweatshirtConfiguration, 'fit' | 'size' | 'color'>;
+
+export function hasSameGarmentStock(
+  first: GarmentStockConfiguration,
+  second: GarmentStockConfiguration,
+): boolean {
+  return first.fit === second.fit && first.size === second.size && first.color === second.color;
+}
+
 export function getGarmentCartQuantities(
   items: readonly SweatshirtCartItem[],
   productId: string,
-  configuration: Pick<SweatshirtConfiguration, 'fit' | 'size' | 'color'>,
+  configuration: GarmentStockConfiguration,
 ): CartProductQuantities {
   let productQuantity = 0;
   let stockQuantity = 0;
@@ -20,11 +29,7 @@ export function getGarmentCartQuantities(
 
     productQuantity += item.quantity;
 
-    if (
-      item.configuration.fit === configuration.fit &&
-      item.configuration.size === configuration.size &&
-      item.configuration.color === configuration.color
-    ) {
+    if (hasSameGarmentStock(item.configuration, configuration)) {
       stockQuantity += item.quantity;
     }
   }
