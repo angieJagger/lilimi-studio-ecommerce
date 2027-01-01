@@ -13,7 +13,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-import pl.lilimi.catalog.*;
+import pl.lilimi.catalog.DigitalProductPrice;
+import pl.lilimi.catalog.DigitalProductPriceRepository;
+import pl.lilimi.catalog.Product;
+import pl.lilimi.catalog.ProductImage;
+import pl.lilimi.catalog.ProductImageRepository;
+import pl.lilimi.catalog.ProductRepository;
+import pl.lilimi.catalog.ProductTranslation;
+import pl.lilimi.catalog.ProductTranslationId;
+import pl.lilimi.catalog.ProductTranslationRepository;
+import pl.lilimi.catalog.ProductType;
 import pl.lilimi.catalog.admin.api.AdminProductImagesResponse;
 import pl.lilimi.catalog.admin.api.SaveProductRequest;
 import pl.lilimi.catalog.admin.api.SaveProductResponse;
