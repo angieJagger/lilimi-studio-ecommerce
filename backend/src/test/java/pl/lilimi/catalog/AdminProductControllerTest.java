@@ -6,7 +6,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockMultipartFile;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -15,12 +15,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import pl.lilimi.PostgresTestConfiguration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -169,6 +172,8 @@ class AdminProductControllerTest {
     mockMvc.perform(get(location).with(verifiedAdmin("admin@example.com")))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(0))
+      .andExpect(jsonPath("$.maxOrderQuantity").hasJsonPath())
+      .andExpect(jsonPath("$.maxOrderQuantity").value(nullValue()))
       .andExpect(jsonPath("$.physicalConfiguration.category").value("Breloczki"))
       .andExpect(jsonPath("$.physicalConfiguration.shippingPackage.lengthCm").value(12.5))
       .andExpect(jsonPath("$.physicalConfiguration.shippingPackage.weightKg").value(0.08))
@@ -200,6 +205,75 @@ class AdminProductControllerTest {
   }
 
   @Test
+  void shouldCreatePhysicalProductWithIndividualOrderQuantityLimit()
+    throws Exception {
+
+    var result = mockMvc.perform(
+        createProduct(physicalProductWithLimit(30), false))
+      .andExpect(status().isCreated())
+      .andExpect(header().exists("Location"))
+      .andReturn();
+
+    var location = result.getResponse().getHeader("Location");
+
+    assertThat(location).isNotBlank();
+
+    mockMvc.perform(get(location)
+        .with(verifiedAdmin("admin@example.com")))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxOrderQuantity").value(30))
+      .andExpect(jsonPath("$.stockQuantity").value(120));
+
+    assertThat(jdbc.queryForObject("""
+    SELECT max_order_quantity
+    FROM products
+    WHERE slug = ?
+    """, Integer.class, "breloczek-limitowany"))
+      .isEqualTo(30);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1})
+  void shouldRejectNonPositiveOrderQuantityLimitDuringCreation(
+    int quantity
+  ) throws Exception {
+
+    long before = products.count();
+
+    mockMvc.perform(
+        createProduct(physicalProductWithLimit(quantity), false))
+      .andExpect(status().isBadRequest());
+
+    assertThat(products.count()).isEqualTo(before);
+  }
+
+  @Test
+  void shouldRejectDigitalProductWithIndividualOrderQuantityLimit()
+    throws Exception {
+
+    long before = products.count();
+
+    mockMvc.perform(createProduct("""
+    {
+      "productType": "digital",
+      "digitalPriceInGrosz": 2490,
+      "maxOrderQuantity": 10,
+      "pl": {
+        "name": "Wzór testowy",
+        "description": "Cyfrowy wzór haftu."
+      },
+      "en": {
+        "name": "Test pattern",
+        "description": "Digital embroidery pattern."
+      }
+    }
+    """, true))
+      .andExpect(status().isBadRequest());
+
+    assertThat(products.count()).isEqualTo(before);
+  }
+
+  @Test
   void shouldNotSaveDigitalProductWithoutPackage() throws Exception {
     var before = products.count();
     mockMvc.perform(createProduct("""
@@ -212,6 +286,29 @@ class AdminProductControllerTest {
       .andExpect(status().isBadRequest());
 
     org.assertj.core.api.Assertions.assertThat(products.count()).isEqualTo(before);
+  }
+
+  private String physicalProductWithLimit(int quantity) {
+    return """
+    {
+      "productType": "physical",
+      "stockQuantity": 120,
+      "maxOrderQuantity": %d,
+      "pl": {
+        "name": "Breloczek limitowany",
+        "description": "Breloczek z haftem."
+      },
+      "en": {
+        "name": "Limited keyring",
+        "description": "An embroidered keyring."
+      },
+      "physicalConfiguration": {
+        "category": "Breloczki",
+        "priceInGrosz": 2490,
+        "variantAttributes": []
+      }
+    }
+    """.formatted(quantity);
   }
 
   private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder createProduct(
@@ -336,6 +433,50 @@ class AdminProductControllerTest {
       )
       .andExpect(status().isBadRequest());
   }
+
+  @Test
+  void shouldReturnIndividualOrderQuantityLimitForPhysicalProduct()
+    throws Exception {
+
+    var product = products.findById("embroidered-002").orElseThrow();
+
+    product.changeMaxOrderQuantity(30);
+    products.saveAndFlush(product);
+
+    mockMvc.perform(get("/api/admin/products/{id}", product.getId())
+        .with(verifiedAdmin("admin@example.com")))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxOrderQuantity").value(30));
+  }
+
+  @Test
+  void shouldReturnNullOrderQuantityLimitWhenUsingDefault()
+    throws Exception {
+
+    var product = products.findById("embroidered-002").orElseThrow();
+
+    mockMvc.perform(get("/api/admin/products/{id}", product.getId())
+        .with(verifiedAdmin("admin@example.com")))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxOrderQuantity").hasJsonPath())
+      .andExpect(jsonPath("$.maxOrderQuantity").value(
+        org.hamcrest.Matchers.nullValue()
+      ));
+  }
+
+  @Test
+  void shouldReturnNullIndividualOrderQuantityLimitForDigitalProduct()
+    throws Exception {
+
+    mockMvc.perform(get("/api/admin/products/{id}", "pattern-001")
+        .with(verifiedAdmin("admin@example.com")))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxOrderQuantity").hasJsonPath())
+      .andExpect(jsonPath("$.maxOrderQuantity").value(
+        org.hamcrest.Matchers.nullValue()
+      ));
+  }
+
   @Test
   void shouldReturnProductDetailsWithBothTranslations()
     throws Exception {

@@ -13,10 +13,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import pl.lilimi.catalog.DigitalProductPrice;
 import pl.lilimi.catalog.DigitalProductPriceRepository;
+import pl.lilimi.catalog.Product;
 import pl.lilimi.catalog.ProductImage;
 import pl.lilimi.catalog.ProductImageRepository;
-import pl.lilimi.catalog.DigitalProductPrice;
 import pl.lilimi.catalog.ProductRepository;
 import pl.lilimi.catalog.ProductTranslation;
 import pl.lilimi.catalog.ProductTranslationId;
@@ -77,6 +78,9 @@ public class AdminProductEditService {
       != (request.digitalPriceInGrosz() != null)) {
       throw invalid("A fixed price is required only for digital products");
     }
+
+    applyOrderQuantityLimit(product, request);
+
     if (request.stockQuantity() != null) {
       if (product.getProductType() != ProductType.PHYSICAL) {
         throw invalid("Only physical products have a stock quantity");
@@ -213,6 +217,28 @@ public class AdminProductEditService {
         ProductTranslation.create(productId, language, name, description)
       )
     );
+  }
+
+  private void applyOrderQuantityLimit(
+    Product product,
+    SaveProductRequest request
+  ) {
+    Integer quantity = request.maxOrderQuantity();
+    boolean reset = Boolean.TRUE.equals(request.resetOrderQuantityLimit());
+
+    if (quantity == null && !reset) {
+      return;
+    }
+
+    if (product.getProductType() == ProductType.DIGITAL) {
+      throw invalid("Digital products cannot have an individual order quantity limit");
+    }
+
+    if (quantity != null && reset) {
+      throw invalid("Order quantity limit cannot be set and reset simultaneously");
+    }
+
+    product.changeMaxOrderQuantity(quantity);
   }
 
   private ResponseStatusException invalid(String message) {

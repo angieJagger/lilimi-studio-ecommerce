@@ -20,6 +20,7 @@ public record AdminProductDetailsResponse(
   Integer digitalPriceInGrosz,
   PhysicalDraftConfiguration physicalConfiguration,
   Integer stockQuantity,
+  Integer maxOrderQuantity,
   List<AdminProductTranslationResponse> translations,
   pl.lilimi.catalog.ProductDetails details,
   int vatRate
@@ -46,6 +47,7 @@ public record AdminProductDetailsResponse(
       digitalPriceInGrosz,
       product.getPhysicalConfiguration(),
       product.getStockQuantity(),
+      product.getMaxOrderQuantity(),
       translations.stream()
         .map(AdminProductTranslationResponse::from)
         .sorted(

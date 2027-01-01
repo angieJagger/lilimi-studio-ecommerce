@@ -576,6 +576,71 @@ Verification resend and password reset requests return neutral responses for unk
 
 Seeded product slugs include `forest-dragon` (digital) and `embroidered-sweatshirt` (physical). Public product reads use slugs; administrator endpoints and order item payloads use product IDs such as `pattern-001` and `embroidered-002`. Administrator visibility changes can hide seeded products.
 
+### Order quantity limits
+
+The backend enforces configurable quantity limits when an order is submitted.
+
+| Environment variable       | Default | Description                                  |
+| -------------------------- | ------- | -------------------------------------------- |
+| `ORDER_MAX_ITEM_QUANTITY`  | `100`   | Default quantity limit per physical product. |
+| `ORDER_MAX_TOTAL_QUANTITY` | `500`   | Maximum total quantity across all products.  |
+
+Both values must be positive integers. The default product limit must
+not exceed the total order limit.
+
+- Physical products may override the default product limit.
+- A missing override inherits the configured default.
+- Product overrides cannot raise the effective limit above the total order limit.
+- Quantities of the same product are aggregated across variants.
+- Digital products are limited to one unit per product per order.
+- Stock availability is validated independently.
+
+The total order limit is evaluated before individual product limits.
+
+Quantity limit violations return HTTP 422 with a Problem Details response:
+
+- `ORDER_TOTAL_QUANTITY_LIMIT` includes `maxQuantity` and `requestedQuantity`.
+- `ORDER_PRODUCT_QUANTITY_LIMIT` additionally includes `productId`.
+
+Rejected orders do not create order records, order items or payment
+attempts and do not consume stock.
+
+#### Product overrides and deployment
+
+Flyway V65 adds the nullable column `products.max_order_quantity`. Existing
+physical products inherit the shop default. In the product editor, enter a
+positive integer to override it or clear the field to restore inheritance.
+On update, omit both fields to preserve the current setting. Send either
+`maxOrderQuantity` or `resetOrderQuantityLimit: true`, never both.
+The effective limit is capped at the total order limit.
+
+When deploying with a separate Compose file, pass both limit variables to
+the backend container if custom values are required. Verify the resolved
+values before recreating the backend. Changing the shop default affects
+products that inherit it, including products already in a customer's cart.
+
+#### Quantity checks before checkout
+
+`GET /api/products/{slug}/quantity-check` accepts a positive `quantity`.
+For a garment, pass the selected `variantId` and count all units sharing its
+stock in `quantity`, including different embroidery options. Pass units of
+the same product drawn from other stock pools in `otherStockQuantity`
+(default zero). A nonzero value requires a variant ID.
+
+For example, with a product limit of five and two units in other sizes,
+at most three units can share the selected stock pool. If only one unit is
+available, the stock limit takes precedence.
+
+- HTTP 204 means the requested quantity fits at the time of the check.
+- HTTP 200 returns `maxQuantity` for the selected stock pool and a reason
+  of `PRODUCT_LIMIT` or `INSUFFICIENT_STOCK`. Stock wins a tie.
+
+This check reserves no stock. Order submission validates the full cart.
+A stock shortfall returns HTTP 409 with `ORDER_STOCK_LIMIT`, `productId`,
+`maxQuantity` and, for garments, `variantId`. Multiple lines can share
+the affected stock. Checkout keeps the cart and lets the customer correct
+it before retrying.
+
 ### Administrator order filters
 
 `GET /api/admin/orders` accepts:

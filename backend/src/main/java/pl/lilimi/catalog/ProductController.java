@@ -40,14 +40,32 @@ public class ProductController {
   public ResponseEntity<QuantityLimit> checkQuantity(
     @PathVariable("slug") String slug,
     @RequestParam @Min(1) long quantity,
-    @RequestParam(required = false) UUID variantId
+    @RequestParam(required = false) UUID variantId,
+    @RequestParam(defaultValue = "0") @Min(0) long otherStockQuantity
   ) {
-    return productService.getQuantityLimit(slug, quantity, variantId)
-      .map(limit -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new QuantityLimit(limit)))
-      .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    return productService.getQuantityLimit(
+        slug, quantity, variantId, otherStockQuantity
+      )
+      .map(QuantityLimit::from)
+      .map(limit -> ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(limit))
+      .orElseGet(() -> ResponseEntity.noContent()
+        .cacheControl(CacheControl.noStore())
+        .build());
   }
 
-  public record QuantityLimit(int maxQuantity) {}
+  public record QuantityLimit(
+    int maxQuantity,
+    QuantityLimitReason reason
+  ) {
+    public static QuantityLimit from(QuantityLimitResult result) {
+      return new QuantityLimit(
+        result.maxQuantity(),
+        result.reason()
+      );
+    }
+  }
 
   @GetMapping("/{slug}/variants")
   public ResponseEntity<List<GarmentVariantResponse>> getVariants(

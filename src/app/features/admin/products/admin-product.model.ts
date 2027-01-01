@@ -41,6 +41,7 @@ export interface CreateProductDraftRequest {
   readonly physicalConfiguration?: PhysicalDraftConfiguration;
   readonly digitalPriceInGrosz?: number;
   readonly stockQuantity?: number;
+  readonly maxOrderQuantity?: number;
 }
 
 export interface AdminProductPage {
@@ -68,6 +69,7 @@ export interface AdminProductDetails extends AdminProductSummary {
   readonly vatRate?: number;
   readonly details?: import('../../products/product-details.model').ProductDetails | null;
   readonly digitalPriceInGrosz: number | null;
+  readonly maxOrderQuantity: number | null;
   readonly physicalConfiguration?: PhysicalDraftConfiguration | null;
   readonly translations: readonly AdminProductTranslation[];
 }
@@ -138,7 +140,21 @@ export type UpdateGarmentVariantRequest = {
     }
 );
 
-export interface SaveProductRequest {
+export type OrderQuantityLimitChange =
+  | {
+      readonly maxOrderQuantity: number;
+      readonly resetOrderQuantityLimit?: never;
+    }
+  | {
+      readonly maxOrderQuantity?: never;
+      readonly resetOrderQuantityLimit: true;
+    }
+  | {
+      readonly maxOrderQuantity?: never;
+      readonly resetOrderQuantityLimit?: never;
+    };
+
+export type SaveProductRequest = OrderQuantityLimitChange & {
   readonly vatRate?: number;
   readonly details?: import('../../products/product-details.model').ProductDetails;
   readonly madeToOrder?: boolean;
@@ -151,7 +167,7 @@ export interface SaveProductRequest {
   readonly stockQuantity?: number;
   readonly shippingPackage?: ShippingPackage;
   readonly images: readonly ProductImageDraftRequest[];
-}
+};
 
 export interface SaveProductResponse {
   readonly product: AdminProductDetails;

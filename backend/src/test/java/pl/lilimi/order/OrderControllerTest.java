@@ -2,9 +2,11 @@ package pl.lilimi.order;
 
 import static pl.lilimi.security.VerifiedAdminRequests.verifiedAdmin;
 
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,14 +15,18 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import pl.lilimi.DigitalPackageTestData;
 import pl.lilimi.PostgresTestConfiguration;
+import pl.lilimi.catalog.ProductRepository;
 import pl.lilimi.order.api.CreateOrderRequest;
 import pl.lilimi.order.application.OrderStockReservationService;
+import pl.lilimi.order.domain.OrderItem;
 import pl.lilimi.order.persistence.OrderItemRepository;
 import pl.lilimi.payment.domain.PaymentAttempt;
 import pl.lilimi.payment.persistence.PaymentAttemptRepository;
@@ -69,6 +75,9 @@ class OrderControllerTest {
 
   @Autowired
   private OrderRepository orderRepository;
+
+  @Autowired
+  private ProductRepository productRepository;
 
   @Autowired
   private OrderItemRepository orderItemRepository;
@@ -122,7 +131,7 @@ class OrderControllerTest {
     var json = JsonMapper.builder().build()
       .readTree(result.getResponse().getContentAsString());
 
-    var orderId = UUID.fromString(json.get("id").asText());
+    var orderId = UUID.fromString(json.required("id").asString());
 
     var savedOrder = orderRepository.findById(orderId).orElseThrow();
     assertThat(savedOrder.getCustomerAccountId()).isNull();
@@ -162,10 +171,10 @@ class OrderControllerTest {
       .andExpect(status().isCreated())
       .andReturn();
     var id = JsonMapper.builder().build().readTree(result.getResponse().getContentAsString())
-      .get("id").asText();
+      .required("id").asString();
 
     mockMvc.perform(post("/api/orders")
-        .cookie(result.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(result.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", key)
         .header("X-Expected-Total-In-Grosz", "3100")
@@ -305,6 +314,16 @@ class OrderControllerTest {
     assertThat(orderItemRepository.count()).isEqualTo(itemsBefore + 1);
   }
 
+  private Cookie requireSessionCookie(MockHttpServletResponse response) {
+    var cookie = response.getCookie("JSESSIONID");
+
+    assertThat(cookie)
+      .as("Expected a session cookie after order submission")
+      .isNotNull();
+
+    return cookie;
+  }
+
   private String request(
     String productId,
     String email,
@@ -327,6 +346,304 @@ class OrderControllerTest {
               ]
             }
             """.formatted(email, delivery, productId);
+  }
+
+  @Test
+  void shouldRejectProductQuantityLimitExceededAcrossVariants()
+    throws Exception {
+
+    var created = createPhysicalProductWithOptions();
+    var productId = JsonMapper.builder().build()
+      .readTree(created.getContentAsString())
+      .required("id").asString();
+
+    var product = productRepository.findById(productId).orElseThrow();
+    product.changeMaxOrderQuantity(80);
+    productRepository.saveAndFlush(product);
+
+    submitRejectedPhysicalOrder(productId, 40, 41)
+      .andExpect(jsonPath("$.code")
+        .value("ORDER_PRODUCT_QUANTITY_LIMIT"))
+      .andExpect(jsonPath("$.productId").value(productId))
+      .andExpect(jsonPath("$.maxQuantity").value(80))
+      .andExpect(jsonPath("$.requestedQuantity").value(81));
+  }
+
+  @Test
+  void shouldRejectTotalQuantityLimitBeforeProductAndStockLimits()
+    throws Exception {
+
+    var created = createPhysicalProductWithOptions();
+    var productId = JsonMapper.builder().build()
+      .readTree(created.getContentAsString())
+      .required("id").asString();
+
+    submitRejectedPhysicalOrder(productId, 250, 251)
+      .andExpect(jsonPath("$.code")
+        .value("ORDER_TOTAL_QUANTITY_LIMIT"))
+      .andExpect(jsonPath("$.maxQuantity").value(500))
+      .andExpect(jsonPath("$.requestedQuantity").value(501))
+      .andExpect(jsonPath("$.productId").doesNotExist());
+  }
+
+  private ResultActions submitRejectedPhysicalOrder(
+    String productId,
+    int firstQuantity,
+    int secondQuantity
+  ) throws Exception {
+
+    long ordersBefore = orderRepository.count();
+    long itemsBefore = orderItemRepository.count();
+    long paymentsBefore = paymentAttempts.count();
+
+    var body = """
+    {
+      "language": "en",
+      "contact": {
+        "fullName": "Test Customer",
+        "email": "customer@example.com"
+      },
+      "delivery": {
+        "kind": "courier",
+        "methodId": "dpd-courier",
+        "address": {
+          "addressLine1": "Testowa 10",
+          "postalCode": "65-001",
+          "city": "Zielona Góra",
+          "countryCode": "PL"
+        }
+      },
+      "items": [
+        {
+          "kind": "physical",
+          "productId": "%s",
+          "options": {"Color": "Green", "Size": "S"},
+          "quantity": %d
+        },
+        {
+          "kind": "physical",
+          "productId": "%s",
+          "options": {"Color": "Green", "Size": "M"},
+          "quantity": %d
+        }
+      ]
+    }
+    """.formatted(productId, firstQuantity, productId, secondQuantity);
+
+    var result = mockMvc.perform(post("/api/orders")
+        .with(csrf())
+        .header("Idempotency-Key", UUID.randomUUID().toString())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body))
+      .andExpect(status().is(422))
+      .andExpect(jsonPath("$.status").value(422));
+
+    orderRepository.flush();
+
+    assertThat(orderRepository.count()).isEqualTo(ordersBefore);
+    assertThat(orderItemRepository.count()).isEqualTo(itemsBefore);
+    assertThat(paymentAttempts.count()).isEqualTo(paymentsBefore);
+
+    assertThat(jdbc.queryForObject(
+      "SELECT stock_quantity FROM products WHERE id = ?",
+      Integer.class,
+      productId
+    )).isEqualTo(120);
+
+    return result;
+  }
+
+  @Test
+  void shouldApplyDefaultQuantityLimitWhenStockIsHigher()
+    throws Exception {
+
+    createPhysicalProductWithOptions();
+
+    assertQuantityLimit("breloczek-testowy", 100);
+  }
+
+  @Test
+  void shouldApplyIndividualQuantityLimitWhenStockIsHigher()
+    throws Exception {
+
+    var created = createPhysicalProductWithOptions();
+    var productId = JsonMapper.builder().build()
+      .readTree(created.getContentAsString())
+      .required("id").asString();
+
+    var product = productRepository.findById(productId).orElseThrow();
+    product.changeMaxOrderQuantity(30);
+    productRepository.saveAndFlush(product);
+
+    assertQuantityLimit("breloczek-testowy", 30);
+  }
+
+  @Test
+  void shouldLimitDigitalProductQuantityToOne()
+    throws Exception {
+
+    assertQuantityLimit("forest-dragon", 1);
+  }
+
+  private UUID prepareGarmentVariantWithQuantityLimit(
+    int productLimit
+  ) throws Exception {
+
+    record VariantSnapshot(
+      UUID id,
+      long variantVersion,
+      long stockVersion
+    ) {
+    }
+
+    var product = productRepository.findById("embroidered-002")
+      .orElseThrow();
+
+    product.changeMaxOrderQuantity(productLimit);
+    productRepository.saveAndFlush(product);
+
+    var variant = jdbc.queryForObject("""
+        SELECT
+          v.id,
+          v.version AS variant_version,
+          s.version AS stock_version
+        FROM garment_variants v
+        JOIN garment_stock s ON s.id = v.stock_id
+        WHERE v.product_id = 'embroidered-002'
+          AND v.pattern_id = 'pattern-001'
+          AND v.fit = 'men'
+          AND v.size = 'M'
+          AND v.color = 'black'
+          AND v.embroidery_option_id = 'large-back'
+        """,
+      (rs, _) -> new VariantSnapshot(
+        rs.getObject("id", UUID.class),
+        rs.getLong("variant_version"),
+        rs.getLong("stock_version")
+      )
+    );
+
+    assertThat(variant).isNotNull();
+
+    mockMvc.perform(patch(
+        "/api/admin/products/embroidered-002/variants/{id}",
+        variant.id())
+        .with(verifiedAdmin("admin@example.com"))
+        .with(csrf())
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""
+          {
+            "priceInGrosz": 16900,
+            "stockQuantity": 10,
+            "active": true,
+            "expectedVersion": %d,
+            "expectedStockVersion": %d
+          }
+          """.formatted(
+          variant.variantVersion(),
+          variant.stockVersion()
+        )))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.stockQuantity").value(10));
+
+    return variant.id();
+  }
+
+  @Test
+  void shouldApplyProductQuantityLimitWhenVariantStockIsHigher()
+    throws Exception {
+    var variantId = prepareGarmentVariantWithQuantityLimit(1);
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", "1")
+        .param("variantId", variantId.toString()))
+      .andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", "2")
+        .param("variantId", variantId.toString()))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxQuantity").value(1))
+      .andExpect(jsonPath("$.reason").value("PRODUCT_LIMIT"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "30, 25, 6, 5, PRODUCT_LIMIT",
+    "30, 29, 2, 1, PRODUCT_LIMIT",
+    "30, 30, 1, 0, PRODUCT_LIMIT",
+    "30, 35, 1, 0, PRODUCT_LIMIT",
+    "30, 5, 11, 10, INSUFFICIENT_STOCK",
+    "5, 0, 6, 5, PRODUCT_LIMIT",
+    "30, 20, 11, 10, INSUFFICIENT_STOCK"
+  })
+  void shouldRespectOtherStockQuantitiesWhenCheckingVariantAvailability(
+    int productLimit,
+    long otherStockQuantity,
+    long requestedQuantity,
+    int expectedLimit,
+    String expectedReason
+  ) throws Exception {
+
+    var variantId = prepareGarmentVariantWithQuantityLimit(productLimit);
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", Long.toString(requestedQuantity))
+        .param("variantId", variantId.toString())
+        .param("otherStockQuantity", Long.toString(otherStockQuantity)))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxQuantity").value(expectedLimit))
+      .andExpect(jsonPath("$.reason").value(expectedReason));
+  }
+
+  @Test
+  void shouldAllowExactRemainingProductQuantityAcrossVariants()
+    throws Exception {
+
+    var variantId = prepareGarmentVariantWithQuantityLimit(30);
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", "5")
+        .param("variantId", variantId.toString())
+        .param("otherStockQuantity", "25"))
+      .andExpect(status().isNoContent());
+  }
+
+  @Test
+  void shouldRejectNegativeOtherStockQuantity()
+    throws Exception {
+
+    var variantId = prepareGarmentVariantWithQuantityLimit(30);
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", "1")
+        .param("variantId", variantId.toString())
+        .param("otherStockQuantity", "-1"))
+      .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void shouldRejectOtherStockQuantityWithoutVariantIdentifier()
+    throws Exception {
+
+    mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
+        .param("quantity", "1")
+        .param("otherStockQuantity", "5"))
+      .andExpect(status().isBadRequest());
+  }
+
+  private void assertQuantityLimit(String slug, int expectedLimit)
+    throws Exception {
+
+    mockMvc.perform(get("/api/products/{slug}/quantity-check", slug)
+        .param("quantity", Integer.toString(expectedLimit)))
+      .andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/api/products/{slug}/quantity-check", slug)
+        .param("quantity", Integer.toString(expectedLimit + 1)))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.maxQuantity").value(expectedLimit))
+      .andExpect(jsonPath("$.reason").value("PRODUCT_LIMIT"));
   }
 
   private MockHttpServletResponse createPhysicalProductWithOptions()
@@ -358,8 +675,17 @@ class OrderControllerTest {
   @Test
   void shouldPublishAndSellPhysicalProductWithSelectedOptions() throws Exception {
     var created = createPhysicalProductWithOptions();
+    var productLocation = created.getHeader("Location");
+
+    assertThat(productLocation)
+      .as("Expected a Location header after product creation")
+      .isNotBlank();
     var mapper = JsonMapper.builder().build();
-    var productId = mapper.readTree(created.getContentAsString()).get("id").asText();
+    var productId = mapper.readTree(created.getContentAsString()).required("id").asString();
+
+    var product = productRepository.findById(productId).orElseThrow();
+    product.changeMaxOrderQuantity(150);
+    productRepository.saveAndFlush(product);
 
     mockMvc.perform(get("/api/products/breloczek-testowy"))
       .andExpect(status().isOk())
@@ -370,7 +696,8 @@ class OrderControllerTest {
       .andExpect(status().isNoContent());
     mockMvc.perform(get("/api/products/breloczek-testowy/quantity-check").param("quantity", "121"))
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.maxQuantity").value(120));
+      .andExpect(jsonPath("$.maxQuantity").value(120))
+      .andExpect(jsonPath("$.reason").value("INSUFFICIENT_STOCK"));
 
     var body = """
       {
@@ -416,7 +743,7 @@ class OrderControllerTest {
 
     var response = submission.getResponse();
 
-    var orderId = UUID.fromString(mapper.readTree(response.getContentAsString()).get("id").asText());
+    var orderId = UUID.fromString(mapper.readTree(response.getContentAsString()).required("id").asString());
 
     var reorderedBody = body.replace(
       "{\"Color\": \"Green\", \"Size\": \"M\"}",
@@ -426,7 +753,7 @@ class OrderControllerTest {
     assertThat(reorderedBody).isNotEqualTo(body);
 
     mockMvc.perform(post("/api/orders")
-        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(submission.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", orderKey)
         .contentType(MediaType.APPLICATION_JSON)
@@ -435,7 +762,7 @@ class OrderControllerTest {
       .andExpect(jsonPath("$.id").value(orderId.toString()));
 
     mockMvc.perform(post("/api/orders")
-        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(submission.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", orderKey)
         .contentType(MediaType.APPLICATION_JSON)
@@ -457,7 +784,7 @@ class OrderControllerTest {
     assertThat(changedBody).isNotEqualTo(body);
 
     mockMvc.perform(post("/api/orders")
-        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(submission.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", orderKey)
         .contentType(MediaType.APPLICATION_JSON)
@@ -488,7 +815,7 @@ class OrderControllerTest {
           """))
       .andExpect(status().isOk());
 
-    mockMvc.perform(get(created.getHeader("Location"))
+    mockMvc.perform(get(productLocation)
         .with(verifiedAdmin("admin@example.com")))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(120))
@@ -504,7 +831,7 @@ class OrderControllerTest {
         .content(body))
       .andExpect(status().isCreated())
       .andReturn().getResponse();
-    var secondOrderId = UUID.fromString(mapper.readTree(secondOrder.getContentAsString()).get("id").asText());
+    var secondOrderId = UUID.fromString(mapper.readTree(secondOrder.getContentAsString()).required("id").asString());
 
     var now = Instant.now();
     var attempt = new PaymentAttempt(secondOrderId, UUID.randomUUID(), 300000, "PLN", false, now);
@@ -534,7 +861,7 @@ class OrderControllerTest {
     orderRepository.flush();
 
     assertThat(orderRepository.findDueStockReservationOrderIds(now)).doesNotContain(secondOrderId);
-    mockMvc.perform(get(created.getHeader("Location"))
+    mockMvc.perform(get(productLocation)
         .with(verifiedAdmin("admin@example.com")))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(120));
@@ -547,7 +874,7 @@ class OrderControllerTest {
     var created = createPhysicalProductWithOptions();
     var mapper = JsonMapper.builder().build();
     var productId = mapper.readTree(created.getContentAsString())
-      .get("id").asText();
+      .required("id").asString();
 
     var orderKey = UUID.randomUUID();
 
@@ -592,7 +919,7 @@ class OrderControllerTest {
 
     var orderId = mapper.readTree(
       submission.getResponse().getContentAsString()
-    ).get("id").asText();
+    ).required("id").asString();
 
     var request = mapper.readValue(body, CreateOrderRequest.class);
 
@@ -622,7 +949,7 @@ class OrderControllerTest {
     assertThat(updated).isEqualTo(1);
 
     mockMvc.perform(post("/api/orders")
-        .cookie(submission.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(submission.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", orderKey.toString())
         .contentType(MediaType.APPLICATION_JSON)
@@ -645,10 +972,16 @@ class OrderControllerTest {
         AND fit = 'men' AND size = 'M' AND color = 'black'
         AND embroidery_option_id = 'large-back'
       """, UUID.class);
+
+    assertThat(variantId)
+      .as("Expected the seeded garment variant to exist")
+      .isNotNull();
+
     mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
         .param("quantity", "2").param("variantId", variantId.toString()))
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.maxQuantity").value(1));
+      .andExpect(jsonPath("$.maxQuantity").value(1))
+      .andExpect(jsonPath("$.reason").value("INSUFFICIENT_STOCK"));
 
     mockMvc.perform(patch("/api/admin/products/embroidered-002/variants/{id}", variantId)
         .with(verifiedAdmin("admin@example.com"))
@@ -659,6 +992,8 @@ class OrderControllerTest {
           """))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.stockQuantity").value(2));
+
+
 
     var body = """
         {
@@ -714,7 +1049,7 @@ class OrderControllerTest {
     var json = JsonMapper.builder().build()
       .readTree(result.getResponse().getContentAsString());
 
-    var orderId = UUID.fromString(json.get("id").asText());
+    var orderId = UUID.fromString(json.required("id").asString());
 
     var savedOrder = orderRepository.findById(orderId)
       .orElseThrow();
@@ -726,7 +1061,7 @@ class OrderControllerTest {
       .findByOrder_IdOrderByPositionAsc(orderId);
 
     assertThat(items)
-      .extracting(item -> item.getPosition())
+      .extracting(OrderItem::getPosition)
       .containsExactly(1, 2);
 
     var sweatshirt = items.get(1);
@@ -742,9 +1077,15 @@ class OrderControllerTest {
     mockMvc.perform(get("/api/products/embroidered-sweatshirt/quantity-check")
         .param("quantity", "1").param("variantId", variantId.toString()))
       .andExpect(status().isOk())
-      .andExpect(jsonPath("$.maxQuantity").value(0));
+      .andExpect(jsonPath("$.maxQuantity").value(0))
+      .andExpect(jsonPath("$.reason").value("INSUFFICIENT_STOCK"));
 
     var variantVersion = jdbc.queryForObject("SELECT version FROM garment_variants WHERE id = ?", Long.class, variantId);
+
+    assertThat(variantVersion)
+      .as("Expected the garment variant version to exist")
+      .isNotNull();
+
     mockMvc.perform(delete("/api/admin/products/embroidered-002/variants/{id}", variantId)
         .param("expectedVersion", Long.toString(variantVersion))
         .with(verifiedAdmin("admin@example.com")).with(csrf()))
@@ -795,7 +1136,7 @@ class OrderControllerTest {
       .andReturn();
 
     var second = mockMvc.perform(post("/api/orders")
-        .cookie(first.getResponse().getCookie("JSESSIONID"))
+        .cookie(requireSessionCookie(first.getResponse()))
         .with(csrf())
         .header("Idempotency-Key", key)
         .contentType(MediaType.APPLICATION_JSON)
@@ -884,7 +1225,7 @@ class OrderControllerTest {
     var response = JsonMapper.builder().build()
       .readTree(result.getResponse().getContentAsString());
 
-    var orderId = UUID.fromString(response.get("id").asText());
+    var orderId = UUID.fromString(response.required("id").asString());
     var savedOrder = orderRepository.findById(orderId).orElseThrow();
 
     assertThat(savedOrder.getCustomerAccountId())
@@ -941,7 +1282,7 @@ class OrderControllerTest {
     var response = JsonMapper.builder().build()
       .readTree(first.getResponse().getContentAsString());
 
-    var orderId = UUID.fromString(response.get("id").asText());
+    var orderId = UUID.fromString(response.required("id").asString());
     var savedOrder = orderRepository.findById(orderId).orElseThrow();
 
     assertThat(orderRepository.count()).isEqualTo(ordersBefore + 1);

@@ -89,7 +89,7 @@
     </output>
   }
   <div class="configurator__actions">
-    <button class="button button--primary" type="button" [disabled]="!configurationComplete() || variantUnavailable() || quantityLimitReached() || isCheckingStock()" (click)="addToCart()">
+    <button class="button button--primary" type="button" [disabled]="additionBlocked()" (click)="addToCart()">
       {{ 'productDetail.addToCart' | transloco }}
     </button>
 
@@ -104,11 +104,12 @@
   </p>
   }
 
-  @let max = rejectedStock();
-  @if (max !== null && max > 0) {
-    <p role="alert">{{ 'cart.stockLimit' | transloco: { max } }}</p>
+  @if (quantityFeedback(); as feedback) {
+  <p role="alert">
+    {{ feedback.key | transloco: { max: feedback.max } }}
+  </p>
   } @else if (stockCheckFailed()) {
-    <p role="alert">{{ 'cart.stockCheckFailed' | transloco }}</p>
+  <p role="alert">{{ 'cart.stockCheckFailed' | transloco }}</p>
   }
 
   @if (!configurationComplete()) {

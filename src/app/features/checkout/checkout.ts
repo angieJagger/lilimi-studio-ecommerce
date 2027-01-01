@@ -1,8 +1,11 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -12,12 +15,13 @@ import { FormField } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CartService } from '../cart/cart.service';
-import { getOrderErrorKey, getOrderStockLimit } from './checkout-error.mapper';
+import { getOrderErrorKey, getOrderQuantityIssue } from './checkout-error.mapper';
 import { mapCheckoutRequest } from './checkout-request.mapper';
 import { createAddressForm, createContactForm } from './checkout-validation';
 import { GuestPaymentRecovery } from './guest-payment-recovery.service';
 import { deliveryMethods, DeliveryMethodId } from './delivery.model';
 import type { CreateOrderRequest, CreateOrderResponse } from './order.model';
+import type { OrderQuantityIssue } from './order-quantity-issue.model';
 import { HttpErrorResponse } from '@angular/common/http';
 import { catchError, finalize, of, switchMap } from 'rxjs';
 import { AuthSessionService } from '../../core/auth/auth-session.service';
@@ -40,6 +44,9 @@ export class Checkout {
 
   private readonly session = inject(AuthSessionService);
   private readonly turnstile = viewChild(TurnstileWidget);
+  private readonly injector = inject(Injector);
+  private readonly cartLink = viewChild<ElementRef<HTMLAnchorElement>>('cartLink');
+  private readonly submitButton = viewChild<ElementRef<HTMLButtonElement>>('submitButton');
 
   protected readonly isGuestCheckout = computed(() => this.session.user() == null);
   protected readonly turnstileState = signal<TurnstileState>({
@@ -65,7 +72,7 @@ export class Checkout {
   private readonly submissionKeys = inject(OrderSubmissionKeyService);
   protected readonly createdOrder = signal<CreateOrderResponse | null>(null);
   protected readonly orderErrorKey = signal<string | null>(null);
-  protected readonly orderStockLimit = signal<{ max: number; productName: string } | null>(null);
+  protected readonly orderQuantityIssue = signal<OrderQuantityIssue | null>(null);
 
   private readonly paymentApi = inject(PaymentApiService);
   private readonly paymentRedirect = inject(PaymentRedirectService);
@@ -142,6 +149,39 @@ export class Checkout {
   protected readonly language = computed<'pl' | 'en'>(() =>
     this.activeLanguage() === 'en' ? 'en' : 'pl',
   );
+
+  protected readonly issueProductName = computed(() => {
+    const issue = this.orderQuantityIssue();
+
+    if (!issue || issue.kind === 'total') {
+      return null;
+    }
+
+    const productId = issue.productId;
+
+    const product =
+      this.cart.sweatshirtLines().find((line) => line.item.productId === productId)?.product ??
+      this.cart.physicalLines().find((line) => line.item.productId === productId)?.product ??
+      this.cart.patterns().find((pattern) => pattern.id === productId);
+
+    return product?.name[this.language()] ?? null;
+  });
+
+  protected readonly issueVariantConfiguration = computed(() => {
+    const issue = this.orderQuantityIssue();
+
+    if (issue?.kind !== 'stock' || issue.variantId === null) {
+      return null;
+    }
+
+    const line = this.cart
+      .sweatshirtLines()
+      .find(
+        (entry) => entry.item.productId === issue.productId && entry.variantId === issue.variantId,
+      );
+
+    return line?.item.configuration ?? null;
+  });
 
   protected readonly priceFormatter = computed(
     () =>
@@ -334,7 +374,7 @@ export class Checkout {
     }
 
     this.orderErrorKey.set(null);
-    this.orderStockLimit.set(null);
+    this.orderQuantityIssue.set(null);
     this.isSubmitting.set(true);
 
     try {
@@ -385,25 +425,28 @@ export class Checkout {
 
     this.restoring.set(true);
     this.recoveryError.set(null);
-    this.orderApi.getGuestPayment(id).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.restoring.set(false)),
-    ).subscribe({
-      next: (order) => {
-        if (this.isGuestCheckout() && !this.cart.itemCount() && order.id === id) {
-          this.restored = true;
-          this.createdOrder.set(order);
-        }
-      },
-      error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          this.recovery.remember(null);
-          this.recoveryError.set('checkoutPayment.unavailable');
-        } else {
-          this.recoveryError.set('checkoutPayment.connectionError');
-        }
-      },
-    });
+    this.orderApi
+      .getGuestPayment(id)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.restoring.set(false)),
+      )
+      .subscribe({
+        next: (order) => {
+          if (this.isGuestCheckout() && !this.cart.itemCount() && order.id === id) {
+            this.restored = true;
+            this.createdOrder.set(order);
+          }
+        },
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            this.recovery.remember(null);
+            this.recoveryError.set('checkoutPayment.unavailable');
+          } else {
+            this.recoveryError.set('checkoutPayment.connectionError');
+          }
+        },
+      });
   }
 
   protected startPayment(): void {
@@ -469,21 +512,41 @@ export class Checkout {
       });
   }
 
+  private focusCartLinkAfterQuantityIssue(issue: OrderQuantityIssue): void {
+    afterNextRender(
+      () => {
+        const link = this.cartLink()?.nativeElement;
+
+        if (!link || this.orderQuantityIssue() !== issue) {
+          return;
+        }
+
+        const document = link.ownerDocument;
+        const activeElement = document.activeElement;
+
+        if (
+          activeElement === document.body ||
+          activeElement === this.submitButton()?.nativeElement
+        ) {
+          link.focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   private handleOrderError(error: unknown): void {
-    const limit = getOrderStockLimit(error);
-    if (limit) {
-      const line = limit.variantId !== null
-        ? this.cart.sweatshirtLines().find((entry) => entry.variantId === limit.variantId)
-        : this.cart.physicalLines().find(({ item }) => item.productId === limit.productId);
-      this.orderStockLimit.set({
-        max: limit.max,
-        productName: line?.product?.name[this.language()] ?? limit.productId,
-      });
+    const issue = getOrderQuantityIssue(error);
+
+    if (issue) {
+      this.orderQuantityIssue.set(issue);
+      this.focusCartLinkAfterQuantityIssue(issue);
       return;
     }
 
     const key = getOrderErrorKey(error);
     this.orderErrorKey.set(key);
+
     if (key === 'checkout.orderErrors.priceChanged') {
       this.checkoutStep.set('details');
       this.cart.reloadPrices();
@@ -496,7 +559,7 @@ export class Checkout {
     }
 
     this.orderErrorKey.set(null);
-    this.orderStockLimit.set(null);
+    this.orderQuantityIssue.set(null);
     this.checkoutStep.set('details');
   }
 

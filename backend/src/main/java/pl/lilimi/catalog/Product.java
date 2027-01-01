@@ -80,6 +80,9 @@ public class Product {
   @Column(name = "stock_quantity")
   private Integer stockQuantity;
 
+  @Column(name = "max_order_quantity")
+  private Integer maxOrderQuantity;
+
   @Column(name = "active", nullable = false)
   private boolean active;
 
@@ -139,6 +142,28 @@ public class Product {
     }
 
     stockQuantity = quantity;
+  }
+
+  public Integer getMaxOrderQuantity() {
+    return maxOrderQuantity;
+  }
+
+  public void changeMaxOrderQuantity(Integer quantity) {
+    if (quantity != null) {
+      if (productType == ProductType.DIGITAL) {
+        throw new IllegalStateException(
+          "Digital products cannot have an individual order quantity limit"
+        );
+      }
+
+      if (quantity < 1) {
+        throw new IllegalArgumentException(
+          "Order quantity limit must be positive"
+        );
+      }
+    }
+
+    maxOrderQuantity = quantity;
   }
 
   public boolean isArchived() {

@@ -24,6 +24,7 @@ import { mapApiProductToProduct } from '../product-api.mapper';
 import type { Product } from '../product.model';
 import { productDetailFields } from '../product-details.model';
 import { injectErrorResponse } from '../../errors/error-response';
+import { getProductLimitFeedback } from '../product-limit-feedback';
 
 type ProductDetailState =
   | { status: 'loading' }
@@ -133,7 +134,7 @@ export class ProductDetail {
 
   protected readonly physicalFeedback = linkedSignal({
     source: () => this.product()?.id,
-    computation: (): { key: string; max?: number } | null => null,
+    computation: (): { key: string; max?: number | null } | null => null,
   });
   protected readonly isCheckingPhysicalStock = signal(false);
 
@@ -161,42 +162,52 @@ export class ProductDetail {
     const requested = quantityInCart() + 1;
     this.physicalFeedback.set(null);
     this.isCheckingPhysicalStock.set(true);
-    this.productApi.checkQuantity(product.slug, requested).pipe(
-      timeout(10_000),
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.isCheckingPhysicalStock.set(false)),
-    ).subscribe({
-      next: (limit) => {
-        if (this.product() !== product) return;
+    this.productApi
+      .checkQuantity(product.slug, requested)
+      .pipe(
+        timeout(10_000),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isCheckingPhysicalStock.set(false)),
+      )
+      .subscribe({
+        next: (limit) => {
+          if (this.product() !== product) return;
 
-        if (limit) {
+          if (quantityInCart() + 1 !== requested) {
+            this.physicalFeedback.set({ key: 'cart.stockCheckFailed' });
+            return;
+          }
+
+          if (limit) {
+            const feedback =
+              limit.reason === 'PRODUCT_LIMIT'
+                ? getProductLimitFeedback(limit.maxQuantity)
+                : {
+                    key: limit.maxQuantity === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit',
+                    max: limit.maxQuantity,
+                  };
+
+            this.physicalFeedback.set(feedback);
+            return;
+          }
+
+          const added = this.cart.addPhysical(product, options);
+
           this.physicalFeedback.set({
-            key: limit.maxQuantity === 0 ? 'cart.stockUnavailable' : 'cart.stockLimit',
-            max: limit.maxQuantity,
+            key: added ? 'productDetail.physicalAdded' : 'productDetail.physicalAddFailed',
           });
-          return;
-        }
+        },
+        error: (error: unknown) => {
+          if (this.product() !== product) return;
 
-        if (quantityInCart() + 1 > requested) {
-          this.physicalFeedback.set({ key: 'cart.stockCheckFailed' });
-          return;
-        }
-
-        const added = this.cart.addPhysical(product, options);
-        this.physicalFeedback.set({
-          key: added ? 'productDetail.physicalAdded' : 'productDetail.physicalAddFailed',
-        });
-      },
-      error: (error: unknown) => {
-        if (this.product() !== product) return;
-
-        this.physicalFeedback.set({
-          key: error instanceof HttpErrorResponse && error.status === 404
-            ? 'cart.stockUnavailable'
-            : 'cart.stockCheckFailed',
-        });
-      },
-    });
+          this.physicalFeedback.set({
+            key:
+              error instanceof HttpErrorResponse && error.status === 404
+                ? 'cart.stockUnavailable'
+                : 'cart.stockCheckFailed',
+          });
+        },
+      });
   }
 
   protected addToCart(): void {

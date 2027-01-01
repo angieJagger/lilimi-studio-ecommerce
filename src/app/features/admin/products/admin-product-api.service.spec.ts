@@ -38,6 +38,7 @@ describe('AdminProductApiService', () => {
   const details: AdminProductDetails = {
     ...page.items[0],
     digitalPriceInGrosz: 2900,
+    maxOrderQuantity: null,
     translations: [
       {
         language: 'en',

@@ -7,7 +7,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { getTranslocoTestingModule } from '../../../testing/transloco-testing';
 import { ProductDetail } from './product-detail';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import type { QuantityLimit } from '../quantity-limit.model';
+import { getCartItemKey } from '../../cart/cart-item-key';
 import { ProductApiService } from '../product-api.service';
 import type { ProductApiResponse } from '../product-api.model';
 import { vi } from 'vitest';
@@ -141,39 +143,132 @@ describe('ProductDetail', () => {
     expect(api.getVariants).toHaveBeenCalledExactlyOnceWith(sweatshirt.slug);
   });
 
-  it('should enforce shared stock when adding different options to the cart', async () => {
-    const api = TestBed.inject(ProductApiService);
-    const cart = TestBed.inject(CartService);
-    const keyring: ProductApiResponse = {
-      ...apiProducts[1]!,
-      id: 'stock-test-keyring',
-      slug: 'stock-test-keyring',
-      productType: 'physical',
-      priceType: 'fixed',
-      variantAttributes: [{ name: 'Color', values: ['Green', 'Black'] }],
-    };
-    vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(keyring));
-    const checkQuantity = vi.mocked(api.checkQuantity)
-      .mockReturnValueOnce(of(null))
-      .mockReturnValueOnce(of({ maxQuantity: 1 }));
+  it.each([
+    {
+      reason: 'INSUFFICIENT_STOCK',
+      message: 'Tego produktu możesz teraz zamówić maksymalnie 1 szt.',
+    },
+    {
+      reason: 'PRODUCT_LIMIT',
+      message:
+        'W jednym zamówieniu możesz kupić maksymalnie 1 szt. tego produktu łącznie, niezależnie od wariantu.',
+    },
+  ] as const)(
+    'should enforce $reason across different options of a physical product',
+    async ({ reason, message }) => {
+      const api = TestBed.inject(ProductApiService);
+      const cart = TestBed.inject(CartService);
 
-    await harness.navigateByUrl('/pl/products/stock-test-keyring', ProductDetail);
-    await harness.fixture.whenStable();
+      const keyring: ProductApiResponse = {
+        ...apiProducts[1]!,
+        id: 'stock-test-keyring',
+        slug: 'stock-test-keyring',
+        productType: 'physical',
+        priceType: 'fixed',
+        variantAttributes: [{ name: 'Color', values: ['Green', 'Black'] }],
+      };
 
-    const form = harness.routeNativeElement!.querySelector('form')!;
-    const select = form.querySelector('select')!;
-    select.value = 'Green';
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    select.value = 'Black';
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    harness.detectChanges();
+      vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(keyring));
 
-    expect(checkQuantity.mock.calls).toEqual([[keyring.slug, 1], [keyring.slug, 2]]);
-    const items = cart.physicalItems().filter((item) => item.productId === keyring.id);
-    expect(items).toMatchObject([{ options: { Color: 'Green' }, quantity: 1 }]);
-    expect(form.querySelector('output')?.textContent).toContain('maksymalnie 1');
-    cart.clear();
-  });
+      const checkQuantity = vi
+        .mocked(api.checkQuantity)
+        .mockReturnValueOnce(of(null))
+        .mockReturnValueOnce(
+          of({
+            maxQuantity: 1,
+            reason,
+          }),
+        );
+
+      await harness.navigateByUrl('/pl/products/stock-test-keyring', ProductDetail);
+      await harness.fixture.whenStable();
+
+      const form = harness.routeNativeElement!.querySelector('form')!;
+      const select = form.querySelector('select')!;
+
+      select.value = 'Green';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      select.value = 'Black';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      harness.detectChanges();
+
+      const items = cart.physicalItems().filter((item) => item.productId === keyring.id);
+
+      const feedback = form.querySelector('output')?.textContent?.trim();
+
+      cart.clear();
+
+      expect(checkQuantity.mock.calls).toEqual([
+        [keyring.slug, 1],
+        [keyring.slug, 2],
+      ]);
+
+      expect(items).toMatchObject([{ options: { Color: 'Green' }, quantity: 1 }]);
+
+      expect(feedback).toBe(message);
+    },
+  );
+
+  it.each(['PRODUCT_LIMIT', 'INSUFFICIENT_STOCK', 'AVAILABLE'] as const)(
+    'should discard a stale %s response after the cart quantity decreases',
+    async (scenario) => {
+      const api = TestBed.inject(ProductApiService);
+      const cart = TestBed.inject(CartService);
+      const response = new Subject<QuantityLimit | null>();
+
+      const keyring: ProductApiResponse = {
+        ...apiProducts[1]!,
+        id: 'stale-stock-keyring',
+        slug: 'stale-stock-keyring',
+        productType: 'physical',
+        priceType: 'fixed',
+        variantAttributes: [{ name: 'Color', values: ['Green', 'Black'] }],
+      };
+
+      vi.spyOn(api, 'getProduct').mockReturnValueOnce(of(keyring));
+
+      const checkQuantity = vi
+        .mocked(api.checkQuantity)
+        .mockReturnValueOnce(of(null))
+        .mockReturnValueOnce(response.asObservable());
+
+      await harness.navigateByUrl('/pl/products/stale-stock-keyring', ProductDetail);
+      await harness.fixture.whenStable();
+
+      const form = harness.routeNativeElement!.querySelector('form')!;
+      const select = form.querySelector('select')!;
+
+      select.value = 'Green';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      select.value = 'Black';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      harness.detectChanges();
+
+      expect(checkQuantity.mock.calls).toEqual([
+        [keyring.slug, 1],
+        [keyring.slug, 2],
+      ]);
+
+      const greenItem = cart.physicalItems().find((item) => item.productId === keyring.id)!;
+
+      cart.removePhysical(getCartItemKey(greenItem));
+
+      response.next(scenario === 'AVAILABLE' ? null : { maxQuantity: 1, reason: scenario });
+      response.complete();
+
+      harness.detectChanges();
+
+      expect(cart.physicalItems().filter((item) => item.productId === keyring.id)).toHaveLength(0);
+
+      expect(form.querySelector('output')?.textContent?.trim()).toBe(
+        'Nie udało się sprawdzić dostępności. Spróbuj ponownie.',
+      );
+    },
+  );
 
   it('should update the product when the slug changes', async () => {
     await harness.navigateByUrl('/pl/products/forest-dragon', ProductDetail);

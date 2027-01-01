@@ -133,6 +133,25 @@
           </section>
         }
 
+        @if (details.productType !== 'digital') {
+        <div class="form-field">
+          <label for="max-order-quantity">
+            {{ 'adminProducts.orderQuantityLimit.label' | transloco }}
+          </label>
+
+          <input id="max-order-quantity" name="maxOrderQuantity" type="text" inputmode="numeric" autocomplete="off"
+            [value]="details.maxOrderQuantity ?? ''" aria-describedby="edit-order-quantity-limit-hint" [attr.aria-invalid]="
+                saveErrorKey() === 'adminProducts.orderQuantityLimit.invalid'
+                  ? 'true'
+                  : null
+              " />
+
+          <p id="edit-order-quantity-limit-hint">
+            {{ 'adminProducts.orderQuantityLimit.hint' | transloco }}
+          </p>
+        </div>
+        }
+
         @if (details.productType === 'physical') {
           <div class="form-field">
             <label for="stock-quantity">{{ 'adminProducts.create.stockQuantity' | transloco }}</label>

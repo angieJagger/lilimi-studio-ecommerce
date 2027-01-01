@@ -10,10 +10,14 @@ import type { CustomerProfile } from '../../core/customer/customer-profile.model
 import { TurnstileWidget } from '../../core/turnstile/turnstile-widget';
 import { TranslocoService } from '@jsverse/transloco';
 import { vi } from 'vitest';
-
 import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 import { provideProductCatalogTesting } from '../../testing/product-catalog-testing';
-import { provideSweatshirtVariantsTesting } from '../../testing/sweatshirt-variants-testing';
+import {
+  createSweatshirtVariantsMock,
+  provideSweatshirtVariantsTesting,
+  testSweatshirtVariants,
+} from '../../testing/sweatshirt-variants-testing';
+import { SweatshirtVariantsService } from '../products/sweatshirt-variants.service';
 import { CartService } from '../cart/cart.service';
 import { EmbroideryPattern } from '../products/product.model';
 import { Checkout } from './checkout';
@@ -154,15 +158,18 @@ describe('Checkout', () => {
     vi.unstubAllGlobals();
   });
 
-  async function addSweatshirt(): Promise<void> {
-    cart.addSweatshirt('embroidered-002', 'pattern-001', {
-      fit: 'women',
-      size: 'M',
-      color: 'black',
-      embroideryOptionId: 'small-front',
-    });
+  async function addSweatshirt(quantity = 1): Promise<void> {
+    for (let i = 0; i < quantity; i++) {
+      const added = cart.addSweatshirt('embroidered-002', 'pattern-001', {
+        fit: 'women',
+        size: 'M',
+        color: 'black',
+        embroideryOptionId: 'small-front',
+      });
 
-    await fixture.whenStable();
+      expect(added).toBe(true);
+      await fixture.whenStable();
+    }
   }
 
   async function selectCourier(): Promise<void> {
@@ -190,6 +197,23 @@ describe('Checkout', () => {
     await fixture.whenStable();
   }
 
+  async function reviewCourierOrder(addressLine2?: string): Promise<void> {
+    await selectCourier();
+
+    await fillField('fullName', 'Anna Kowalska');
+    await fillField('email', 'anna@example.com');
+    await fillField('addressLine1', 'ul. Kwiatowa 10');
+
+    if (addressLine2 !== undefined) {
+      await fillField('addressLine2', addressLine2);
+    }
+
+    await fillField('postalCode', '00-001');
+    await fillField('city', 'Warszawa');
+
+    await continueToReview();
+  }
+
   async function reviewDigitalOrder(): Promise<void> {
     cart.addPattern(pattern);
     await fixture.whenStable();
@@ -203,6 +227,18 @@ describe('Checkout', () => {
     element.querySelector<HTMLButtonElement>('button[aria-busy]')!.click();
 
     await fixture.whenStable();
+  }
+
+  function sweatshirtStockError(maxQuantity: number): HttpErrorResponse {
+    return new HttpErrorResponse({
+      status: 409,
+      error: {
+        code: 'ORDER_STOCK_LIMIT',
+        productId: 'embroidered-002',
+        variantId: 'test-women-m-black-small',
+        maxQuantity,
+      },
+    });
   }
 
   async function preparePayment(): Promise<HTMLButtonElement> {
@@ -481,8 +517,7 @@ describe('Checkout', () => {
 
   it('should prepare a mixed order with the selected variant and quantity', async () => {
     cart.addPattern(pattern);
-    await addSweatshirt();
-    await addSweatshirt();
+    await addSweatshirt(2);
 
     await fillField('fullName', 'Anna Kowalska');
     await fillField('email', 'anna@example.com');
@@ -669,6 +704,631 @@ describe('Checkout', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain(id);
     expect(orderApiMock.createOrder).toHaveBeenCalledOnce();
+  });
+
+  it('should preserve both embroidery variants and display one stock error when they share unavailable stock', async () => {
+    const variants = TestBed.inject(SweatshirtVariantsService) as unknown as ReturnType<
+      typeof createSweatshirtVariantsMock
+    >;
+
+    const baseVariant = testSweatshirtVariants.find(
+      (variant) => variant.id === 'test-women-m-black-small',
+    );
+
+    if (!baseVariant) {
+      throw new Error('Expected the base sweatshirt variant to exist');
+    }
+
+    variants.state.set({
+      status: 'ready',
+      variants: [
+        ...testSweatshirtVariants,
+        {
+          ...baseVariant,
+          id: 'test-women-m-black-large',
+          embroideryOptionId: 'large-back',
+          widthMm: 200,
+          heightMm: 200,
+          placement: 'back',
+        },
+      ],
+    });
+
+    await addSweatshirt();
+
+    expect(
+      cart.addSweatshirt('embroidered-002', 'pattern-001', {
+        fit: 'women',
+        size: 'M',
+        color: 'black',
+        embroideryOptionId: 'large-back',
+      }),
+    ).toBe(true);
+
+    await fixture.whenStable();
+
+    expect(cart.sweatshirts()).toHaveLength(2);
+    expect(cart.itemCount()).toBe(2);
+
+    await reviewCourierOrder();
+    await submitReviewedOrder();
+
+    expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+
+    const request = orderApiMock.createOrder.mock.calls[0][0];
+
+    expect(request.items).toHaveLength(2);
+    expect(request.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productId: 'embroidered-002',
+          quantity: 1,
+          configuration: expect.objectContaining({
+            embroideryOptionId: 'small-front',
+          }),
+        }),
+        expect.objectContaining({
+          productId: 'embroidered-002',
+          quantity: 1,
+          configuration: expect.objectContaining({
+            embroideryOptionId: 'large-back',
+          }),
+        }),
+      ]),
+    );
+
+    orderResult.error(sweatshirtStockError(0));
+
+    await fixture.whenStable();
+
+    const alert = element.querySelector('[role="alert"]');
+
+    expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(alert?.textContent).toContain('Bluza z haftem');
+    expect(alert?.textContent).toContain('Damski');
+    expect(alert?.textContent).toContain('Czarny');
+    expect(alert?.textContent).toContain('Usuń niedostępne pozycje z koszyka, aby kontynuować.');
+
+    expect(cart.sweatshirts()).toHaveLength(2);
+    expect(cart.itemCount()).toBe(2);
+    expect(element.querySelector('#checkout-success-title')).toBeNull();
+    expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+  });
+
+  it('should identify the affected stock variant and translate its configuration when the language changes', async () => {
+    await addSweatshirt();
+
+    expect(
+      cart.addSweatshirt('embroidered-002', 'pattern-001', {
+        fit: 'children',
+        size: '92',
+        color: 'navy',
+        embroideryOptionId: 'large-back',
+      }),
+    ).toBe(true);
+
+    await fixture.whenStable();
+    await reviewCourierOrder();
+    await submitReviewedOrder();
+
+    orderResult.error(
+      new HttpErrorResponse({
+        status: 409,
+        error: {
+          code: 'ORDER_STOCK_LIMIT',
+          productId: 'embroidered-002',
+          variantId: 'test-children-92-navy-large',
+          maxQuantity: 0,
+        },
+      }),
+    );
+
+    await fixture.whenStable();
+
+    const polishFeedback = element.querySelector('[role="alert"]')?.textContent;
+
+    expect(polishFeedback).toContain('Bluza z haftem');
+    expect(polishFeedback).toContain('Dziecięcy');
+    expect(polishFeedback).toContain('92');
+    expect(polishFeedback).toContain('Granatowy');
+    expect(polishFeedback).not.toContain('Czarny');
+    expect(polishFeedback).toContain(
+      'Produkt jest teraz niedostępny. Usuń niedostępne pozycje z koszyka, aby kontynuować.',
+    );
+
+    TestBed.inject(TranslocoService).setActiveLang('en');
+
+    await fixture.whenStable();
+
+    const englishFeedback = element.querySelector('[role="alert"]')?.textContent;
+
+    expect(englishFeedback).toContain('Embroidered sweatshirt');
+    expect(englishFeedback).toContain("Children's");
+    expect(englishFeedback).toContain('92');
+    expect(englishFeedback).toContain('Navy');
+    expect(englishFeedback).toContain(
+      'This product is currently unavailable. Remove unavailable items from your cart to continue.',
+    );
+    expect(englishFeedback).not.toContain('Bluza z haftem');
+    expect(englishFeedback).not.toContain('Granatowy');
+    expect(englishFeedback).not.toContain('Black');
+
+    expect(cart.itemCount()).toBe(2);
+    expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    {
+      scenario: 'unknown variant',
+      productId: 'embroidered-002',
+      variantId: 'unknown-variant',
+      expectedName: 'Bluza z haftem',
+      expectedEnglishName: 'Embroidered sweatshirt',
+    },
+    {
+      scenario: 'variant belonging to another product',
+      productId: 'another-product',
+      variantId: 'test-women-m-black-small',
+      expectedName: 'Produkt z zamówienia',
+      expectedEnglishName: 'Product in your order',
+    },
+  ])(
+    'should avoid displaying an unrelated configuration for an $scenario',
+    async ({ productId, variantId, expectedName, expectedEnglishName }) => {
+      await addSweatshirt();
+      await reviewCourierOrder();
+      await submitReviewedOrder();
+
+      orderResult.error(
+        new HttpErrorResponse({
+          status: 409,
+          error: {
+            code: 'ORDER_STOCK_LIMIT',
+            productId,
+            variantId,
+            maxQuantity: 0,
+          },
+        }),
+      );
+
+      await fixture.whenStable();
+
+      const alert = element.querySelector('[role="alert"]');
+      const productLabel = alert?.querySelector('strong')?.textContent?.trim();
+
+      expect(productLabel).toBe(expectedName);
+      expect(alert?.textContent).toContain(
+        'Produkt jest teraz niedostępny. Usuń niedostępne pozycje z koszyka, aby kontynuować.',
+      );
+      expect(alert?.textContent).not.toContain('Damski');
+      expect(alert?.textContent).not.toContain('Czarny');
+      expect(alert?.textContent).not.toContain(variantId);
+      expect(alert?.textContent).not.toContain(productId);
+
+      TestBed.inject(TranslocoService).setActiveLang('en');
+
+      await fixture.whenStable();
+
+      const englishAlert = element.querySelector('[role="alert"]');
+
+      expect(englishAlert?.querySelector('strong')?.textContent?.trim()).toBe(expectedEnglishName);
+      expect(englishAlert?.textContent).not.toContain(productId);
+      expect(englishAlert?.textContent).not.toContain(variantId);
+
+      expect(cart.itemCount()).toBe(1);
+      expect(element.querySelector('#checkout-success-title')).toBeNull();
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    {
+      maxQuantity: 1,
+      polishMessage: 'Dostępna jest już tylko 1 sztuka. Zmniejsz ilość w koszyku.',
+      englishMessage: 'Only 1 unit is currently available. Reduce the quantity in your cart.',
+    },
+    {
+      maxQuantity: 2,
+      polishMessage: 'Dostępna ilość to obecnie maksymalnie 2 szt. Zmniejsz ilość w koszyku.',
+      englishMessage: 'Up to 2 units are currently available. Reduce the quantity in your cart.',
+    },
+  ])(
+    'should display localized stock feedback when only $maxQuantity units remain',
+    async ({ maxQuantity, polishMessage, englishMessage }) => {
+      await addSweatshirt(3);
+      await reviewCourierOrder();
+      await submitReviewedOrder();
+
+      orderResult.error(sweatshirtStockError(maxQuantity));
+
+      await fixture.whenStable();
+
+      const polishAlert = element.querySelector('[role="alert"]');
+
+      expect(polishAlert?.textContent).toContain('Bluza z haftem');
+      expect(polishAlert?.textContent).toContain('Damski');
+      expect(polishAlert?.textContent).toContain('Czarny');
+      expect(polishAlert?.textContent).toContain(polishMessage);
+
+      TestBed.inject(TranslocoService).setActiveLang('en');
+
+      await fixture.whenStable();
+
+      const englishAlert = element.querySelector('[role="alert"]');
+
+      expect(englishAlert?.textContent).toContain('Embroidered sweatshirt');
+      expect(englishAlert?.textContent).toContain('Black');
+      expect(englishAlert?.textContent).toContain(englishMessage);
+      expect(englishAlert?.textContent).not.toContain(polishMessage);
+
+      expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+      expect(element.querySelector('#checkout-success-title')).toBeNull();
+
+      expect(cart.itemCount()).toBe(3);
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    },
+  );
+
+  describe('order quantity limit feedback', () => {
+    it.each([
+      {
+        code: 'ORDER_PRODUCT_QUANTITY_LIMIT',
+        productId: 'embroidered-002',
+        maxQuantity: 2,
+        polishTitle: 'Bluza z haftem',
+        englishTitle: 'Embroidered sweatshirt',
+        polishMessage:
+          'W koszyku masz 3 szt. tego produktu. W jednym zamówieniu możesz kupić maksymalnie 2 szt. łącznie, niezależnie od wariantu. Zmniejsz ilość w koszyku.',
+        englishMessage:
+          'You have 3 units of this product in your cart. You can order up to 2 units across all variants. Reduce the quantity in your cart.',
+      },
+      {
+        code: 'ORDER_TOTAL_QUANTITY_LIMIT',
+        productId: undefined,
+        maxQuantity: 2,
+        polishTitle: 'Przekroczono limit zamówienia',
+        englishTitle: 'Order quantity limit exceeded',
+        polishMessage:
+          'W koszyku masz łącznie 3 szt. produktów. Jedno zamówienie może obejmować maksymalnie 2 szt. Zmniejsz ilość produktów w koszyku.',
+        englishMessage:
+          'Your cart contains 3 items in total. You can order up to 2 items per order. Reduce the quantity in your cart.',
+      },
+      {
+        code: 'ORDER_PRODUCT_QUANTITY_LIMIT',
+        productId: 'embroidered-002',
+        maxQuantity: 1,
+        polishTitle: 'Bluza z haftem',
+        englishTitle: 'Embroidered sweatshirt',
+        polishMessage:
+          'W koszyku masz 3 szt. tego produktu. W jednym zamówieniu możesz kupić tylko 1 sztukę, niezależnie od wariantu. Zmniejsz ilość w koszyku.',
+        englishMessage:
+          'You have 3 units of this product in your cart. You can order only 1 unit across all variants. Reduce the quantity in your cart.',
+      },
+      {
+        code: 'ORDER_TOTAL_QUANTITY_LIMIT',
+        productId: undefined,
+        maxQuantity: 1,
+        polishTitle: 'Przekroczono limit zamówienia',
+        englishTitle: 'Order quantity limit exceeded',
+        polishMessage:
+          'W koszyku masz łącznie 3 szt. produktów. Jedno zamówienie może obejmować tylko 1 sztukę. Zmniejsz ilość produktów w koszyku.',
+        englishMessage:
+          'Your cart contains 3 items in total. You can order only 1 item per order. Reduce the quantity in your cart.',
+      },
+      {
+        code: 'ORDER_PRODUCT_QUANTITY_LIMIT',
+        productId: 'unknown-product',
+        maxQuantity: 2,
+        polishTitle: 'Produkt z zamówienia',
+        englishTitle: 'Product in your order',
+        polishMessage:
+          'W koszyku masz 3 szt. tego produktu. W jednym zamówieniu możesz kupić maksymalnie 2 szt. łącznie, niezależnie od wariantu. Zmniejsz ilość w koszyku.',
+        englishMessage:
+          'You have 3 units of this product in your cart. You can order up to 2 units across all variants. Reduce the quantity in your cart.',
+      },
+    ])(
+      'should display localized feedback for $code with product $productId and maximum quantity $maxQuantity without losing the cart',
+      async ({
+        code,
+        productId,
+        maxQuantity,
+        polishTitle,
+        englishTitle,
+        polishMessage,
+        englishMessage,
+      }) => {
+        await addSweatshirt(3);
+        await reviewCourierOrder();
+        await submitReviewedOrder();
+
+        orderResult.error(
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              code,
+              ...(productId !== undefined ? { productId } : {}),
+              maxQuantity,
+              requestedQuantity: 3,
+            },
+          }),
+        );
+
+        await fixture.whenStable();
+
+        const polishAlert = element.querySelector('[role="alert"]');
+        const cartLink = element.querySelector<HTMLAnchorElement>(
+          '.checkout__summary a[href="/pl/cart"]',
+        );
+
+        expect(cartLink).not.toBeNull();
+        expect(document.activeElement).toBe(cartLink);
+
+        expect(polishAlert?.textContent).toContain(polishTitle);
+        expect(polishAlert?.textContent).toContain(polishMessage);
+        if (productId !== undefined) {
+          expect(polishAlert?.textContent).not.toContain(productId);
+        }
+
+        TestBed.inject(TranslocoService).setActiveLang('en');
+
+        await fixture.whenStable();
+
+        const englishAlert = element.querySelector('[role="alert"]');
+
+        expect(englishAlert?.textContent).toContain(englishTitle);
+        expect(englishAlert?.textContent).toContain(englishMessage);
+        expect(englishAlert?.textContent).not.toContain(polishMessage);
+        if (productId !== undefined) {
+          expect(englishAlert?.textContent).not.toContain(productId);
+        }
+
+        expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(element.querySelector('#checkout-success-title')).toBeNull();
+
+        expect(cart.itemCount()).toBe(3);
+        expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+        expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it('should replace a product quantity limit error with a stock error on retry', async () => {
+    await addSweatshirt(3);
+    await reviewCourierOrder();
+    await submitReviewedOrder();
+
+    orderResult.error(
+      new HttpErrorResponse({
+        status: 422,
+        error: {
+          code: 'ORDER_PRODUCT_QUANTITY_LIMIT',
+          productId: 'embroidered-002',
+          maxQuantity: 1,
+          requestedQuantity: 3,
+        },
+      }),
+    );
+
+    await fixture.whenStable();
+
+    const productLimitMessage = 'W jednym zamówieniu możesz kupić tylko 1 sztukę';
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(productLimitMessage);
+
+    const retryResult = new Subject<CreateOrderResponse>();
+
+    orderApiMock.createOrder.mockReturnValueOnce(retryResult.asObservable());
+
+    await submitReviewedOrder();
+
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+
+    retryResult.error(sweatshirtStockError(0));
+
+    await fixture.whenStable();
+
+    const alert = element.querySelector('[role="alert"]');
+
+    expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(alert?.textContent).toContain('Bluza z haftem');
+    expect(alert?.textContent).toContain('Damski');
+    expect(alert?.textContent).toContain('Czarny');
+    expect(alert?.textContent).toContain('Produkt jest teraz niedostępny.');
+    expect(alert?.textContent).not.toContain(productLimitMessage);
+
+    expect(cart.itemCount()).toBe(3);
+    expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+    expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    expect(element.querySelector('#checkout-success-title')).toBeNull();
+  });
+
+  describe('order quantity issue recovery', () => {
+    beforeEach(async () => {
+      await addSweatshirt();
+      await reviewCourierOrder('lok. 12');
+      await submitReviewedOrder();
+
+      orderResult.error(sweatshirtStockError(0));
+
+      await fixture.whenStable();
+    });
+
+    it('should focus the cart link after a stock rejection', () => {
+      const cartLink = element.querySelector<HTMLAnchorElement>(
+        '.checkout__summary a[href="/pl/cart"]',
+      );
+
+      expect(cartLink).not.toBeNull();
+      expect(document.activeElement).toBe(cartLink);
+
+      expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+      expect(cart.itemCount()).toBe(1);
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    });
+
+    it('should preserve user focus outside checkout after a stock rejection', async () => {
+      const retryResult = new Subject<CreateOrderResponse>();
+
+      orderApiMock.createOrder.mockReturnValueOnce(retryResult.asObservable());
+
+      await submitReviewedOrder();
+
+      const navigationLink = document.createElement('a');
+      navigationLink.href = '/pl/products';
+      navigationLink.textContent = 'Products';
+      document.body.appendChild(navigationLink);
+
+      try {
+        navigationLink.focus();
+
+        expect(document.activeElement).toBe(navigationLink);
+
+        retryResult.error(sweatshirtStockError(0));
+
+        await fixture.whenStable();
+
+        expect(document.activeElement).toBe(navigationLink);
+        expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(cart.itemCount()).toBe(1);
+        expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+        expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+      } finally {
+        navigationLink.remove();
+      }
+    });
+
+    it('should clear the quantity issue and preserve contact and delivery details when returning to the form', async () => {
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+        'Produkt jest teraz niedostępny. Usuń niedostępne pozycje z koszyka, aby kontynuować.',
+      );
+
+      element.querySelector<HTMLButtonElement>('.checkout__review button')!.click();
+
+      await fixture.whenStable();
+
+      expect(element.querySelector('.checkout__review')).toBeNull();
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+
+      expect(element.querySelector<HTMLInputElement>('#checkout-fullName')?.value).toBe(
+        'Anna Kowalska',
+      );
+
+      expect(element.querySelector<HTMLInputElement>('#checkout-email')?.value).toBe(
+        'anna@example.com',
+      );
+      expect(element.querySelector<HTMLInputElement>('#checkout-addressLine1')?.value).toBe(
+        'ul. Kwiatowa 10',
+      );
+
+      expect(element.querySelector<HTMLInputElement>('#checkout-addressLine2')?.value).toBe(
+        'lok. 12',
+      );
+
+      expect(element.querySelector<HTMLInputElement>('#checkout-postalCode')?.value).toBe('00-001');
+
+      expect(element.querySelector<HTMLInputElement>('#checkout-city')?.value).toBe('Warszawa');
+
+      const selectedDelivery = element.querySelector<HTMLInputElement>(
+        'input[name="deliveryMethod"]:checked',
+      );
+
+      expect(selectedDelivery?.value).toBe('dhl-courier');
+
+      await continueToReview();
+
+      expect(element.querySelector('.checkout__review')).not.toBeNull();
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+
+      expect(cart.itemCount()).toBe(1);
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(1);
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    });
+
+    it('should complete the order after a successful retry following a stock rejection', async () => {
+      const retryResult = new Subject<CreateOrderResponse>();
+
+      orderApiMock.createOrder.mockReturnValueOnce(retryResult.asObservable());
+
+      expect(cart.itemCount()).toBe(1);
+      expect(element.querySelector('[role="alert"]')).not.toBeNull();
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+
+      await submitReviewedOrder();
+
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+      expect(cart.itemCount()).toBe(1);
+
+      const retryKey = orderApiMock.createOrder.mock.calls[1][1];
+      const expectedTotal = orderApiMock.createOrder.mock.calls[1][3];
+      const subtotal = cart.subtotalInGrosz();
+      if (subtotal === null) {
+        throw new Error('Expected cart subtotal to be available before retry completion');
+      }
+
+      const orderId = 'c93c0244-1807-40ac-bfa2-10e30b1153f1';
+
+      retryResult.next({
+        id: orderId,
+        createdAt: '2026-10-06T12:00:00Z',
+        status: 'new',
+        currency: 'PLN',
+        subtotalInGrosz: subtotal,
+        deliveryPriceInGrosz: expectedTotal - subtotal,
+        totalInGrosz: expectedTotal,
+        paymentsEnabled: true,
+      });
+      retryResult.complete();
+
+      await fixture.whenStable();
+
+      expect(cart.itemCount()).toBe(0);
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+      expect(element.querySelector('#checkout-success-title')).not.toBeNull();
+      expect(element.querySelector('.checkout__review')).toBeNull();
+      expect(element.textContent).toContain(orderId);
+
+      expect(submissionKeysMock.markCompleted).toHaveBeenCalledTimes(1);
+      expect(submissionKeysMock.markCompleted).toHaveBeenCalledWith(retryKey);
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+    });
+
+    it('should clear the previous quantity issue and prevent duplicate submissions during retry', async () => {
+      expect(element.querySelector('[role="alert"]')).not.toBeNull();
+
+      const retryResult = new Subject<CreateOrderResponse>();
+
+      orderApiMock.createOrder.mockReturnValueOnce(retryResult.asObservable());
+
+      const submitButton = element.querySelector<HTMLButtonElement>('button[aria-busy]')!;
+
+      submitButton.click();
+      submitButton.click();
+
+      await fixture.whenStable();
+
+      expect(submissionKeysMock.getKey).toHaveBeenCalledTimes(2);
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+
+      expect(submitButton.disabled).toBe(true);
+      expect(submitButton.getAttribute('aria-busy')).toBe('true');
+
+      expect(cart.itemCount()).toBe(1);
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+
+      retryResult.error(sweatshirtStockError(0));
+
+      await fixture.whenStable();
+
+      expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
+      expect(submitButton.disabled).toBe(false);
+      expect(cart.itemCount()).toBe(1);
+      expect(submitButton.getAttribute('aria-busy')).toBe('false');
+      expect(orderApiMock.createOrder).toHaveBeenCalledTimes(2);
+      expect(submissionKeysMock.markCompleted).not.toHaveBeenCalled();
+    });
   });
 
   it('should preserve the cart and show an unavailable product error', async () => {
